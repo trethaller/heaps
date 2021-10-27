@@ -833,6 +833,7 @@ class Object #if (domkit && !domkit_heaps) implements domkit.Model<h2d.Object> #
 		bounds.doIntersect(view);
 	}
 
+	static var tmpPoint = new h2d.col.Point();
 	function drawFilters( ctx : RenderContext ) {
 		if( !ctx.pushFilter(this) ) return;
 
@@ -861,7 +862,7 @@ class Object #if (domkit && !domkit_heaps) implements domkit.Model<h2d.Object> #
 				total.addBounds(bounds);
 			}
 		} else {
-			var scale = ctx.tmpPoint;
+			var scale = tmpPoint;
 			scale.set(scaleX, scaleY);
 			filter.getBounds(this, bounds, scale);
 			total.addBounds(bounds);
@@ -875,7 +876,7 @@ class Object #if (domkit && !domkit_heaps) implements domkit.Model<h2d.Object> #
 		var yMin = Math.floor(total.yMin + 1e-10);
 		var width = Math.ceil(total.xMax - xMin - 1e-10);
 		var height = Math.ceil(total.yMax - yMin - 1e-10);
-		
+
 		if( width <= 0 || height <= 0 || total.xMax < total.xMin ) {
 			ctx.popFilter();
 			return;

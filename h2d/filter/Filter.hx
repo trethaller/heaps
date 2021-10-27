@@ -5,7 +5,7 @@ package h2d.filter;
 
 	Keep in mind that filters use internal Object resolution to render its content, hence scaling of the filtered object would not increase the rendering resolution.
 	For example, 20x20px `Bitmap` with `scale = 2` will render onto 20x20 filter texture if filter is attached to it directly,
-	but if filter is attached to the parent of that bitmap, filter will render 40x40 texture.  
+	but if filter is attached to the parent of that bitmap, filter will render 40x40 texture.
 	Another thing to be aware of, is that `Scene.scaleMode` does not affect filter resolution either,
 	and upscaling contents with `scaleMode` would not upscale the resolution of filtered content.
 
@@ -18,18 +18,18 @@ class Filter {
 
 	/**
 		When enabled, rendering bounds of the filter will be expanded by `Filter.boundsExtend` in all directions.
-		Otherwise filter should provide custom bounds through `Filter.getBounds` call.  
+		Otherwise filter should provide custom bounds through `Filter.getBounds` call.
 		Default : true.
 	**/
 	public var autoBounds = true;
 	/**
-		Rendering texture boundaries extent. Increases the rendering area by twice the `Filter.boundsExtend` value.  
-		Automatically applied to object bounds when `autoBounds = true` or `Filter.getBounds` is not overridden.  
+		Rendering texture boundaries extent. Increases the rendering area by twice the `Filter.boundsExtend` value.
+		Automatically applied to object bounds when `autoBounds = true` or `Filter.getBounds` is not overridden.
 		Does not affect boundaries when `autoBounds = true` and `boundsExtend` is less than 0.
 	**/
 	public var boundsExtend : Float = 0.;
 	/**
-		When enabled, some filters will use bilinear filtering on temporary textures.  
+		When enabled, some filters will use bilinear filtering on temporary textures.
 		Does not affect the majority of filters.
 		@see `AbstractMask`
 	**/
@@ -41,16 +41,20 @@ class Filter {
 
 	/**
 		Custom rendering resolution scaling of the filter.
-		
+
 		Stacks with additional scaling from `Filter.useResolutionScaling` if enabled.
 	**/
 	public var resolutionScale(default, set):Float = 1;
 	/**
 		Use the screen resolution to upscale/downscale the filter rendering resolution.
-		
+
 		Stacks with additional scaling from `Filter.resolutionScale` if enabled.
 	**/
-	public var useScreenResolution(default, set):Bool = false;
+	public var useScreenResolution(default, set):Bool = defaultUseScreenResolution;
+	/**
+		Defines default value for `Filter.useResolutionScaling`.
+	**/
+	public static var defaultUseScreenResolution:Bool = false;
 
 	function new() {
 	}

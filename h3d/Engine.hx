@@ -70,7 +70,16 @@ class Engine {
 		#if macro
 		driver = new h3d.impl.NullDriver();
 		#elseif (js || hlsdl || usegl)
+		#if (hlsdl && heaps_vulkan)
+		if( hxd.Window.USE_VULKAN )
+			driver = new h3d.impl.VulkanDriver();
+		else
+		#end
+		#if js
+		driver = js.Browser.supported ? new h3d.impl.GlDriver(antiAlias) : new h3d.impl.NullDriver();
+		#else
 		driver = new h3d.impl.GlDriver(antiAlias);
+		#end
 		#elseif flash
 		driver = new h3d.impl.Stage3dDriver(antiAlias);
 		#elseif hldx
@@ -311,7 +320,7 @@ class Engine {
 	}
 
 	public function getCurrentTarget() {
-		return targetStack == null ? null : targetStack.t;
+		return targetStack == null ? null : targetStack.t == nullTexture ? targetStack.textures[0] : targetStack.t;
 	}
 
 	public function pushTarget( tex : h3d.mat.Texture, layer = 0, mipLevel = 0 ) {

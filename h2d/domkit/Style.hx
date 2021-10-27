@@ -10,6 +10,7 @@ class Style extends domkit.CssStyle {
 	public var allowInspect(default, set) = false;
 	public var inspectKeyCode : Int = 0;
 	public var inspectDetailsKeyCode : Int = hxd.Key.CTRL;
+	public var s3d : h3d.scene.Scene;
 
 	public function new() {
 		super();
@@ -127,13 +128,17 @@ class Style extends domkit.CssStyle {
 			var scenes = [];
 			for( o in currentObjects ) {
 				var s = o.getScene();
-				if( scenes.indexOf(o) >= 0 ) continue;
+				if( s == null || scenes.indexOf(s) >= 0 ) continue;
 				scenes.push(s);
 				function scanRec(o:h2d.Object) {
 					if( o.dom != null ) @:privateAccess o.dom.currentValues = null;
 					for( o in o ) scanRec(o);
 				}
 				scanRec(s);
+			}
+			if( inspectModeActive ) {
+				inspectModeActive = false;
+				hxd.System.setNativeCursor(Default);
 			}
 		}
 		return allowInspect = b;
@@ -153,6 +158,9 @@ class Style extends domkit.CssStyle {
 					inspectModeDetails = false;
 					inspectModeDetailsRight = -1;
 				}
+
+				if( inspectModeActive && s3d != null && @:privateAccess s3d.renderer.debugging )
+					inspectModeActive = false;
 
 				if( inspectModeActive )
 					updatePreview(e);
@@ -360,7 +368,7 @@ class Style extends domkit.CssStyle {
 		var dom = obj.dom;
 		if(dom != null) {
 			for( s in dom.style ) {
-				if( s.p.name == "text" || hxd.impl.Api.is(s.value,h2d.Tile) ) continue;
+				if( s.p.name == "text" || hxd.impl.Api.isOfType(s.value,h2d.Tile) ) continue;
 				lines.push(' <font color="#D0D0D0"> ${s.p.name}</font> <font color="#808080">${s.value}</font><font color="#606060"> (style)</font>');
 			}
 			for( i in 0...dom.currentSet.length ) {

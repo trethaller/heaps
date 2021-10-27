@@ -51,8 +51,8 @@ class Interactive extends Drawable implements hxd.SceneEvents.Interactive {
 	public var enableRightButton : Bool = false;
 	var scene : Scene;
 	var mouseDownButton : Int = -1;
-	var parentMask : Mask;
 	var invDet : Float;
+	var maskedBounds : h2d.col.Bounds;
 
 	/**
 		Detailed shape collider for Interactive.
@@ -85,11 +85,11 @@ class Interactive extends Drawable implements hxd.SceneEvents.Interactive {
 	override function onAdd() {
 		this.scene = getScene();
 		if( scene != null ) scene.addEventTarget(this);
-		updateMask();
 		super.onAdd();
 	}
 
 	override function draw( ctx : RenderContext ) {
+		maskedBounds = ctx.getCurrentRenderZone();
 		if( backgroundColor != null ) emitTile(ctx, h2d.Tile.fromColor(backgroundColor, Std.int(width), Std.int(height), (backgroundColor>>>24)/255 ));
 	}
 
@@ -106,21 +106,6 @@ class Interactive extends Drawable implements hxd.SceneEvents.Interactive {
 			scene = getScene();
 			if( scene != null )
 				scene.addEventTarget(this);
-		}
-		if ( parentChanged )
-			updateMask();
-	}
-
-	function updateMask() {
-		parentMask = null;
-		var p = parent;
-		while( p != null ) {
-			var m = hxd.impl.Api.downcast(p, Mask);
-			if( m != null ) {
-				parentMask = m;
-				break;
-			}
-			p = p.parent;
 		}
 	}
 
@@ -153,20 +138,12 @@ class Interactive extends Drawable implements hxd.SceneEvents.Interactive {
 
 	@:dox(hide)
 	@:noCompletion public function handleEvent( e : hxd.Event ) {
-		if( parentMask != null && checkBounds(e) ) {
-			var p = parentMask;
+		if( maskedBounds != null && checkBounds(e) ) {
 			var pt = new h2d.col.Point(e.relX, e.relY);
 			localToGlobal(pt);
-			var saveX = pt.x, saveY = pt.y;
-			while( p != null ) {
-				pt.x = saveX;
-				pt.y = saveY;
-				var pt = p.globalToLocal(pt);
-				if( pt.x < 0 || pt.y < 0 || pt.x > p.width || pt.y > p.height ) {
-					e.cancel = true;
-					return;
-				}
-				p = @:privateAccess p.parentMask;
+			if( pt.x < maskedBounds.xMin || pt.y < maskedBounds.yMin || pt.x > maskedBounds.xMax || pt.y > maskedBounds.yMax ) {
+				e.cancel = true;
+				return;
 			}
 		}
 		if(shape == null && isEllipse && checkBounds(e) ) {
@@ -208,6 +185,7 @@ class Interactive extends Drawable implements hxd.SceneEvents.Interactive {
 		case EOut:
 			onOut(e);
 		case EWheel:
+			e.propagate = true; // propagate wheel events by default
 			onWheel(e);
 		case EFocusLost:
 			onFocusLost(e);
@@ -249,33 +227,43 @@ class Interactive extends Drawable implements hxd.SceneEvents.Interactive {
 	}
 
 	/**
-		Starts input events capture and redirects them to `callb` method until `Interactive.stopDrag` is called.
+		Starts input events capture and redirects them to `callb` method until `Interactive.stopCapture` is called.
 		While the method name may imply that only mouse events would be captured: This is not the case,
 		as it will also capture all other input events, including keyboard events.
 
-		Starting event capture through `Interactive.startDrag` will convert `Event.relX` and `relY` to local coordinates
+		Starting event capture through `Interactive.startCapture` will convert `Event.relX` and `relY` to local coordinates
 		of the Interactive and will restore them after invoking `callb`.
-		In order to receive coordinates in scene coordinate space use `Scene.startDrag`.
+		In order to receive coordinates in scene coordinate space use `Scene.startCapture`.
 
 		@param callb A callback method that receives `hxd.Event` when input event happens.
 		Unless `callb` sets `Event.propagate` to `true`, event won't be sent to other Interactives.
-		@param onCancel An optional callback that is invoked when `Interactive.stopDrag` is called.
+		@param onCancel An optional callback that is invoked when `Interactive.stopCapture` is called.
 	**/
-	public function startDrag( callb : hxd.Event -> Void,?onCancel : Void -> Void ) {
-		scene.startDrag(function(event) {
+	public function startCapture(callb : hxd.Event -> Void, ?onCancel : Void -> Void, ?touchId : Int) {
+		scene.startCapture(function(event) {
 			var x = event.relX, y = event.relY;
 			eventToLocal(event);
 			callb(event);
 			event.relX = x;
 			event.relY = y;
-		},onCancel);
+		}, onCancel, touchId);
 	}
 
 	/**
 		Stops current input event capture.
 	**/
-	public function stopDrag() {
-		scene.stopDrag();
+	public function stopCapture() {
+		scene.stopCapture();
+	}
+
+	@:deprecated("Renamed to startCapture") @:dox(hide)
+	public inline function startDrag(callb,?onCancel) {
+		startCapture(callb, onCancel);
+	}
+
+	@:deprecated("Renamed to stopCapture") @:dox(hide)
+	public inline function stopDrag() {
+		stopCapture();
 	}
 
 	/**

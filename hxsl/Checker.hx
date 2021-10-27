@@ -632,10 +632,16 @@ class Checker {
 				default:
 				}
 				type = t;
-				TExprDef.TArray(e1, e2);
+			case TMat2:
+				type = vec2;
+			case TMat3:
+				type = vec3;
+			case TMat4, TMat3x4:
+				type = vec4;
 			default:
 				error("Cannot index " + e1.t.toString() + " : should be an array", e.pos);
 			}
+			TExprDef.TArray(e1, e2);
 		case EArrayDecl(el):
 			if( el.length == 0 ) error("Empty array not supported", e.pos);
 			var el = [for( e in el ) typeExpr(e, Value)];
@@ -682,7 +688,6 @@ class Checker {
 					for( q in v.qualifiers )
 						switch( q ) {
 						case Const(_): v.kind = Param;
-						case Private: v.kind = Var;
 						default:
 						}
 				}
@@ -780,7 +785,7 @@ class Checker {
 			tv.qualifiers = v.qualifiers;
 			for( q in v.qualifiers )
 				switch( q ) {
-				case Private: if( tv.kind != Var ) error("@private only allowed on varying", pos);
+				case Private:
 				case Const(_):
 					var p = parent;
 					while( p != null ) {
@@ -789,7 +794,7 @@ class Checker {
 					}
 					if( tv.kind != Global && tv.kind != Param ) error("@const only allowed on parameter or global", pos);
 				case PerObject: if( tv.kind != Global ) error("@perObject only allowed on global", pos);
-				case PerInstance(_): if( tv.kind != Input ) error("@perInstance only allowed on input", pos);
+				case PerInstance(_): if( tv.kind != Input && tv.kind != Param && (tv.kind != Global || v.qualifiers.indexOf(PerObject) < 0) ) error("@perInstance only allowed on input/param", pos);
 				case Nullable: if( tv.kind != Param ) error("@nullable only allowed on parameter or global", pos);
 				case Name(_):
 					if( parent != null ) error("Cannot have an explicit name for a structure variable", pos);
@@ -808,6 +813,14 @@ class Checker {
 					case TFloat, TInt, TVec(_, VFloat):
 					default:
 						error("Precision qualifier not supported on " + v.type, pos);
+					}
+				case Borrow(source):
+					if ( v.kind != Local ) error("Borrow should not have a type qualifier", pos);
+				case Sampler(_):
+					switch( v.type ) {
+					case TArray(t, _) if( t.isSampler() ):
+					case t if( t.isSampler() ):
+					default: error("Sampler should be on sampler type or sampler array", pos);
 					}
 				case Ignore, Doc(_):
 				}
@@ -937,7 +950,7 @@ class Checker {
 		case TInt: stype = VInt; 1;
 		case TBool: stype = VBool; 1;
 		case TVec(size, t): stype = t; size;
-		case TBytes(size): stype = VInt; size;
+		case TBytes(size): stype = VFloat; size;
 		default: stype = null; 0;
 		}
 		if( ncomps > 0 && f.length <= 4 ) {

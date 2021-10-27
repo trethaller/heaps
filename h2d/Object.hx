@@ -163,7 +163,7 @@ class Object #if (domkit && !domkit_heaps) implements domkit.Model<h2d.Object> #
 		the full glyphs size whereas `getSize` will ignore the pixels under the baseline.
 		@param out An optional bounds instance to fill. Allocates new Bounds instance and returns it if not set.
 	**/
-	public function getSize( ?out : h2d.col.Bounds ) : h2d.col.Bounds {
+	public final function getSize( ?out : h2d.col.Bounds ) : h2d.col.Bounds {
 		if( out == null ) out = new h2d.col.Bounds() else out.empty();
 		syncPos();
 		getBoundsRec(parent, out, true);
@@ -190,6 +190,17 @@ class Object #if (domkit && !domkit_heaps) implements domkit.Model<h2d.Object> #
 		m.x = absX;
 		m.y = absY;
 		return m;
+	}
+
+	/**
+		Tells if the object is contained into this object children, recursively.
+	**/
+	public function contains( o : Object ) {
+		while( o != null ) {
+			o = o.parent;
+			if( o == this ) return true;
+		}
+		return false;
 	}
 
 	/**
@@ -511,7 +522,7 @@ class Object #if (domkit && !domkit_heaps) implements domkit.Model<h2d.Object> #
 	}
 
 	/**
-		Sets the parent container for this Object and it's children. 
+		Sets the parent container for this Object and it's children.
 		See `Object.contentChanged` for more details.
 	**/
 	@:dox(show)
@@ -1083,17 +1094,17 @@ class Object #if (domkit && !domkit_heaps) implements domkit.Model<h2d.Object> #
 	// ---- additional methods for containers (h2d.Flow)
 
 	/**
-		<span class="label">Advanced usage</span>  
+		<span class="label">Advanced usage</span>
 		Called by the children of a container object if they have `parentContainer` defined in them.
 		Primary use-case is when the child size got changed, requiring content to reevaluate positioning such as `Flow` layouts,
-		but also can be used for other purposes. 
+		but also can be used for other purposes.
 	**/
 	@:dox(show)
 	function contentChanged( s : Object ) {
 	}
 
 	/**
-		<span class="label">Advanced usage</span>  
+		<span class="label">Advanced usage</span>
 		This can be called by a parent container to constraint the size of its children.
 		Negative value mean that constraint is to be disabled.
 

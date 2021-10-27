@@ -38,11 +38,17 @@ class System {
 	#if !usesys
 	static var sentinel : hl.UI.Sentinel;
 	#end
+	#if ( target.threaded && (haxe_ver >= 4.2) )
+	static var mainThread : sys.thread.Thread;
+	#end
 
 	// -- HL
 	static var currentNativeCursor : hxd.Cursor = Default;
 	static var currentCustomCursor : hxd.Cursor.CustomCursor;
 	static var cursorVisible = true;
+
+	public static var allowLCID : Bool = false;
+	static var lcidMapping = [ "zh-TW" => "zh-TW", "zh-HK" => "zh-TW", "zh-MO" => "zh-TW" ];
 
 	public static function getCurrentLoop() : Void -> Void {
 		return loopFunc;
@@ -129,21 +135,31 @@ class System {
 		#else
 		var reportError = function(e) reportError(e);
 		#end
-		#if hxtelemetry
-		var hxt = new hxtelemetry.HxTelemetry();
+		#if ( target.threaded && (haxe_ver >= 4.2) && heaps_unsafe_events)
+		var eventRecycle = [];
 		#end
 		while( true ) {
 			try {
 				hl.Api.setErrorHandler(reportError); // set exception trap
+
+				#if ( target.threaded && (haxe_ver >= 4.2) )
+				// Due to how 4.2+ timers work, instead of MainLoop, thread events have to be updated.
+				// Unsafe events rely on internal implementation of EventLoop, but utilize the recycling feature
+				// which in turn provides better optimization.
+				#if heaps_unsafe_events
+				@:privateAccess mainThread.events.__progress(Sys.time(), eventRecycle);
+				#else
+				mainThread.events.progress();
+				#end
+				#else
 				@:privateAccess haxe.MainLoop.tick();
+				#end
+
 				if( !mainLoop() ) break;
 			} catch( e : Dynamic ) {
 				hl.Api.setErrorHandler(null);
 				reportError(e);
 			}
-			#if hxtelemetry
-			hxt.advance_frame();
-			#end
 			#if hot_reload
 			check_reload();
 			#end
@@ -168,7 +184,7 @@ class System {
 		#if usesys
 		haxe.System.reportError(err + stack);
 		#else
-		Sys.stderr().writeString(err + stack + "\n");
+		try Sys.stderr().writeString(err + stack + "\n") catch( e : Dynamic ) {};
 
 		if ( Sys.systemName() != 'Windows' )
 			return;
@@ -268,6 +284,32 @@ class System {
 	}
 	#end
 
+	#if (hl_ver < version("1.12.0"))
+	public static function getClipboardText() : String {
+		return null;
+	}
+
+	public static function setClipboardText(text:String) : Bool {
+		return false;
+	}
+	#elseif hlsdl
+	public static function getClipboardText() : String {
+		return sdl.Sdl.getClipboardText();
+	}
+
+	public static function setClipboardText(text:String) : Bool {
+		return sdl.Sdl.setClipboardText(text);
+	}
+	#else
+	public static function getClipboardText() : String {
+		return hl.UI.getClipboardText();
+	}
+
+	public static function setClipboardText(text:String) : Bool {
+		return hl.UI.setClipboardText(text);
+	}
+	#end
+
 	public static function getDeviceName() : String {
 		#if usesys
 		return haxe.System.name;
@@ -324,8 +366,11 @@ class System {
 	static var _lang : String;
 	static function get_lang() : String {
 		if( _lang == null ) {
-			var str = getLocale();
-			_lang = str.split("-").shift();
+			var loc = getLocale();
+			if( allowLCID && lcidMapping.exists(loc) )
+				_lang = lcidMapping[loc];
+			else
+				_lang = loc.split("-")[0];
 		}
 		return _lang;
 	}
@@ -338,7 +383,8 @@ class System {
 		if( _loc == null ) {
 			var str = @:privateAccess Sys.makePath(sys_locale());
 			if( str == null ) str = "en";
-			_loc = ~/[.@_]/g.split(str)[0];
+			_loc = ~/[.@]/g.split(str)[0];
+			_loc = ~/_/g.replace(_loc, "-");
 		}
 		return _loc;
 	}
@@ -354,8 +400,13 @@ class System {
 	static function get_height() : Int return dx.Window.getScreenHeight();
 	static function get_platform() : Platform return PC; // TODO : Xbox ?
 	#elseif hlsdl
+	#if (hl_ver >= version("1.12.0"))
+	static function get_width() : Int return sdl.Sdl.getScreenWidth(@:privateAccess Window.inst.window);
+	static function get_height() : Int return sdl.Sdl.getScreenHeight(@:privateAccess Window.inst.window);
+	#else
 	static function get_width() : Int return sdl.Sdl.getScreenWidth();
 	static function get_height() : Int return sdl.Sdl.getScreenHeight();
+	#end
 	static function get_platform() : Platform {
 		if (platform == null)
 			platform = switch Sys.systemName() {
@@ -400,11 +451,17 @@ class System {
 		#if !usesys
 		hl.Api.setErrorHandler(function(e) reportError(e)); // initialization error
 		sentinel = new hl.UI.Sentinel(30, function() throw "Program timeout (infinite loop?)");
-		haxe.MainLoop.add(timeoutTick, -1) #if (haxe_ver >= 4) .isBlocking = false #end;
 		#end
-		#if (hlsdl || hldx)
-		haxe.MainLoop.add(updateCursor, -1) #if (haxe_ver >= 4) .isBlocking = false #end;
+		#if ( target.threaded && (haxe_ver >= 4.2) )
+		mainThread = sys.thread.Thread.current();
 		#end
 	}
+
+	#if (hlsdl || hldx)
+	@:keep static var _ = {
+		haxe.MainLoop.add(timeoutTick, -1) #if (haxe_ver >= 4) .isBlocking = false #end;
+		haxe.MainLoop.add(updateCursor, -1) #if (haxe_ver >= 4) .isBlocking = false #end;
+	}
+	#end
 
 }

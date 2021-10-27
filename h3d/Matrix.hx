@@ -71,13 +71,27 @@ class Matrix {
 			return false;
 		if( _11 != 1 || _22 != 1 || _33 != 1 )
 			return false;
-		if( _12 != 0 || _13 != 0 || _14 == 0 )
+		if( _12 != 0 || _13 != 0 || _14 != 0 )
 			return false;
-		if( _21 != 0 || _23 != 0 || _24 == 0 )
+		if( _21 != 0 || _23 != 0 || _24 != 0 )
 			return false;
-		if( _31 != 0 || _32 != 0 || _34 == 0 )
+		if( _31 != 0 || _32 != 0 || _34 != 0 )
 			return false;
 		return _44 == 1;
+	}
+
+	public function isIdentityEpsilon( e : Float ) {
+		if( Math.abs(_41) > e || Math.abs(_42) > e || Math.abs(_43) > e )
+			return false;
+		if( Math.abs(_11-1) > e || Math.abs(_22-1) > e || Math.abs(_33-1) > e )
+			return false;
+		if( Math.abs(_12) > e || Math.abs(_13) > e || Math.abs(_14) > e )
+			return false;
+		if( Math.abs(_21) > e || Math.abs(_23) > e || Math.abs(_24) > e )
+			return false;
+		if( Math.abs(_31) > e || Math.abs(_32) > e || Math.abs(_34) > e )
+			return false;
+		return Math.abs(_44 - 1) <= e;
 	}
 
 	public function initRotationX( a : Float ) {
@@ -547,6 +561,13 @@ class Matrix {
 
 	public function getFloats() {
 		return [_11, _12, _13, _14, _21, _22, _23, _24, _31, _32, _33, _34, _41, _42, _43, _44];
+	}
+
+	public function getDirection() {
+		var q = new h3d.Quat();
+		q.initRotateMatrix(this);
+		q.normalize();
+		return q.getDirection();
 	}
 
 	/**

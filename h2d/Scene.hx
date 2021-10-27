@@ -42,7 +42,7 @@ enum ScaleMode {
 	/**
 		Sets constant Scene size and upscales it with preserving the aspect-ratio to fit the window.
 
-		With `800x600` window, `LetterBox(320, 260)` will result in center-aligned Scene of size `320x260` upscaled to fit into the window.  
+		With `800x600` window, `LetterBox(320, 260)` will result in center-aligned Scene of size `320x260` upscaled to fit into the window.
 		With same window but setting of `LetterBox(320, 260, true, Left, Top)` would result in the same Scene internal size,
 		upscaled to `640x480` resolution and anchored to the top-left corner of the window.
 
@@ -609,18 +609,28 @@ class Scene extends Layers implements h3d.IDrawable implements hxd.SceneEvents.I
 		@param onCancel An optional callback that is invoked when `Scene.stopDrag` is called.
 		@param refEvent For touch events, when defined, only capture events that match the reference `Event.touchId`.
 	**/
-	public function startDrag( onEvent : hxd.Event -> Void, ?onCancel : Void -> Void, ?refEvent : hxd.Event ) {
-		events.startDrag(function(e) {
+	public function startCapture( onEvent : hxd.Event -> Void, ?onCancel : Void -> Void, ?touchId : Int ) {
+		events.startCapture(function(e) {
 			screenToViewport(e);
 			onEvent(e);
-		},onCancel, refEvent);
+		},onCancel, touchId);
 	}
 
 	/**
 		Stops current input event capture.
 	**/
-	public function stopDrag() {
-		events.stopDrag();
+	public function stopCapture() {
+		events.stopCapture();
+	}
+
+	@:deprecated("Renamed to startCapture") @:dox(hide)
+	public inline function startDrag( onEvent : hxd.Event -> Void, ?onCancel : Void -> Void, ?refEvent : hxd.Event ) {
+		startCapture(onEvent, onCancel, refEvent != null ? refEvent.touchId : null);
+	}
+
+	@:deprecated("Renamed to stopCapture") @:dox(hide)
+	public inline function stopDrag() {
+		stopCapture();
 	}
 
 	/**
@@ -725,16 +735,23 @@ class Scene extends Layers implements h3d.IDrawable implements hxd.SceneEvents.I
 				throw "Can only draw to texture created with Target flag";
 		ctx.engine = h3d.Engine.getCurrent();
 		var oldBG = ctx.engine.backgroundColor;
+		var inRender = @:privateAccess ctx.engine.inRender;
 		ctx.engine.backgroundColor = null; // prevent clear bg
-		if( @:privateAccess !ctx.engine.inRender ) ctx.begin(); // don't reset current tex stack
 		ctx.globalAlpha = alpha;
-		ctx.begin();
+		if( !inRender ) { // don't reset current tex stack
+			ctx.engine.begin();
+			ctx.begin();
+		}
 		ctx.pushTargets(texs);
 		if( outputs != null ) @:privateAccess ctx.manager.setOutput(outputs);
 		s.drawRec(ctx);
 		if( outputs != null ) @:privateAccess ctx.manager.setOutput();
 		ctx.popTarget();
 		ctx.engine.backgroundColor = oldBG;
+		if( !inRender ) {
+			ctx.end();
+			ctx.engine.end();
+		}
 	}
 
 	/**

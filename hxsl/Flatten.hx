@@ -116,16 +116,14 @@ class Flatten {
 			else {
 				switch( v.type ) {
 				case TArray(t, _) if( t.isSampler() ):
-					eindex = mapExpr(eindex);
-					var toInt = { e : TCall( { e : TGlobal(ToInt), t : TFun([]), p : vp }, [eindex]), t : TInt, p : vp };
-					access(a, t, vp, AOffset(a,1,toInt));
+					eindex = toInt(mapExpr(eindex));
+					access(a, t, vp, AOffset(a,1,eindex));
 				case TArray(t, _):
 					var stride = varSize(t, a.t);
 					if( stride == 0 || stride & 3 != 0 ) throw new Error("Dynamic access to an Array which size is not 4 components-aligned is not allowed", e.p);
 					stride >>= 2;
-					eindex = mapExpr(eindex);
-					var toInt = { e : TCall( { e : TGlobal(ToInt), t : TFun([]), p : vp }, [eindex]), t : TInt, p : vp };
-					access(a, t, vp, AOffset(a,stride, stride == 1 ? toInt : { e : TBinop(OpMult,toInt,mkInt(stride,vp)), t : TInt, p : vp }));
+					eindex = toInt(mapExpr(eindex));
+					access(a, t, vp, AOffset(a,stride, stride == 1 ? eindex : { e : TBinop(OpMult,eindex,mkInt(stride,vp)), t : TInt, p : vp }));
 				default:
 					throw "assert";
 				}
@@ -302,6 +300,9 @@ class Flatten {
 				return Error.t("Access not supported for " + t.toString(), null);
 			var e = read(0, pos);
 			if( size == 4 ) {
+				// 0 size array : return vec4(0.)
+				if( a.pos == -1 )
+					return { e : TCall({ e : TGlobal(Vec4), t : TFun([]), p : pos },[{ e : TConst(CFloat(0)), t : TFloat, p : pos }]), t : TVec(4,VFloat), p : pos };
 				if( a.pos & 3 != 0 ) throw "assert";
 			} else {
 				var sw = [];
@@ -312,7 +313,7 @@ class Flatten {
 			switch( t ) {
 			case TInt:
 				e.t = TFloat;
-				e = { e : TCall({ e : TGlobal(ToInt), t : TFun([]), p : pos }, [e]), t : t, p : pos };
+				e = toInt(e);
 			case TVec(size,VInt):
 				e.t = TVec(size,VFloat);
 				e = { e : TCall({ e : TGlobal([IVec2,IVec3,IVec4][size-2]), t : TFun([]), p : pos }, [e]), t : t, p : pos };
@@ -322,6 +323,10 @@ class Flatten {
 		}
 	}
 
+	function toInt( e : TExpr ) {
+		if( e.t == TInt ) return e;
+		return { e : TCall({ e : TGlobal(ToInt), t : TFun([]), p : e.p }, [e]), t : TInt, p : e.p };
+	}
 
 	function optimize( e : TExpr ) {
 		switch( e.e ) {
@@ -357,6 +362,7 @@ class Flatten {
 			kind : Param,
 		};
 		var pos = 0;
+		var samplers = [];
 		for( v in vars ) {
 			var count = 1;
 			if( v.type != t ) {
@@ -370,11 +376,27 @@ class Flatten {
 			}
 			var a = new Alloc(g, null, pos, count);
 			a.v = v;
+			if( v.qualifiers != null )
+				for( q in v.qualifiers )
+					switch( q ) {
+					case Sampler(name):
+						for( i in 0...count )
+							samplers[pos+i] = name;
+					default:
+					}
 			varMap.set(v, a);
 			alloc.push(a);
 			pos += count;
 		}
 		g.type = TArray(t, SConst(pos));
+		if( samplers.length > 0 ) {
+			for( i in 0...pos )
+				if( samplers[i] == null )
+					samplers[i] = "";
+			if( g.qualifiers == null )
+				g.qualifiers = [];
+			g.qualifiers.push(Sampler(samplers.join(",")));
+		}
 		if( alloc.length > 0 ) {
 			outVars.push(g);
 			allocData.set(g, alloc);
@@ -417,6 +439,13 @@ class Flatten {
 			default:
 			}
 			var size = varSize(v.type, t);
+			if( size == 0 ) {
+				// 0-size array !
+				var a = new Alloc(g, t, -1, size);
+				a.v = v;
+				varMap.set(v, a);
+				continue;
+			}
 			var best : Alloc = null;
 			for( a in alloc )
 				if( a.v == null && a.size >= size && (best == null || best.size > a.size) )

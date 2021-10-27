@@ -33,13 +33,13 @@ class SpotLight extends Light {
 	}
 
 	function get_range() {
-		return cullingDistance;
+		return scaleX;
 	}
 
 	function set_range(v:Float) {
 		scaleX = v;
 		lightProj.zFar = v;
-		return cullingDistance = v;
+		return v;
 	}
 
 	function set_angle(v:Float) {
@@ -49,7 +49,7 @@ class SpotLight extends Light {
 		return angle = v;
 	}
 
-	public static function spotLightPrim() {
+	public static function spotLightPrim() : h3d.prim.Polygon {
 		var engine = h3d.Engine.getCurrent();
 		var p : h3d.prim.Polygon = @:privateAccess engine.resCache.get(SpotLight);
 		if( p != null )

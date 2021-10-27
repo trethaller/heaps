@@ -34,6 +34,10 @@ class HMDModel extends MeshPrimitive {
 		curMaterial = i;
 	}
 
+	override function getMaterialIndexes(material:Int):{count:Int, start:Int} {
+		return { start : indexesTriPos[material]*3, count : data.indexCounts[material] };
+	}
+
 	public function getDataBuffers(fmt, ?defaults,?material) {
 		return lib.getBuffers(data, fmt, defaults, material);
 	}
@@ -106,27 +110,41 @@ class HMDModel extends MeshPrimitive {
 
 	public function recomputeNormals( ?name : String ) {
 
+		for( f in data.vertexFormat )
+			if( f.name == name )
+				return;
+
 		if( name == null ) name = "normal";
+
 
 		var pos = lib.getBuffers(data, [new hxd.fmt.hmd.Data.GeometryFormat("position", DVec3)]);
 		var ids = new Array();
 		var pts : Array<h3d.col.Point> = [];
+		var mpts = new Map();
 
 		for( i in 0...data.vertexCount ) {
 			var added = false;
 			var px = pos.vertexes[i * 3];
 			var py = pos.vertexes[i * 3 + 1];
 			var pz = pos.vertexes[i * 3 + 2];
-			for(i in 0...pts.length) {
-				var p = pts[i];
-				if(p.x == px && p.y == py && p.z == pz) {
-					ids.push(i);
-					added = true;
-					break;
+			var pid = Std.int((px + py + pz) * 10.01);
+			var arr = mpts.get(pid);
+			if( arr == null ) {
+				arr = [];
+				mpts.set(pid, arr);
+			} else {
+				for( idx in arr ) {
+					var p = pts[idx];
+					if( p.x == px && p.y == py && p.z == pz ) {
+						ids.push(idx);
+						added = true;
+						break;
+					}
 				}
 			}
 			if( !added ) {
 				ids.push(pts.length);
+				arr.push(pts.length);
 				pts.push(new h3d.col.Point(px,py,pz));
 			}
 		}
@@ -150,6 +168,47 @@ class HMDModel extends MeshPrimitive {
 		var buf = h3d.Buffer.ofFloats(v, 3);
 		addBuffer(name, buf, 0);
 		normalsRecomputed = name;
+	}
+
+	public function addTangents() {
+		var pos = lib.getBuffers(data, [new hxd.fmt.hmd.Data.GeometryFormat("position", DVec3)]);
+		var ids = new Array();
+		var pts : Array<h3d.col.Point> = [];
+		for( i in 0...data.vertexCount ) {
+			var added = false;
+			var px = pos.vertexes[i * 3];
+			var py = pos.vertexes[i * 3 + 1];
+			var pz = pos.vertexes[i * 3 + 2];
+			for(i in 0...pts.length) {
+				var p = pts[i];
+				if(p.x == px && p.y == py && p.z == pz) {
+					ids.push(i);
+					added = true;
+					break;
+				}
+			}
+			if( !added ) {
+				ids.push(pts.length);
+				pts.push(new h3d.col.Point(px,py,pz));
+			}
+		}
+		var idx = new hxd.IndexBuffer();
+		for( i in pos.indexes )
+			idx.push(ids[i]);
+		var pol = new Polygon(pts, idx);
+		pol.addNormals();
+		pol.addTangents();
+		var v = new hxd.FloatBuffer();
+		v.grow(data.vertexCount*3);
+		var k = 0;
+		for( i in 0...data.vertexCount ) {
+			var t = pol.tangents[ids[i]];
+			v[k++] = t.x;
+			v[k++] = t.y;
+			v[k++] = t.z;
+		}
+		var buf = h3d.Buffer.ofFloats(v, 3);
+		addBuffer("tangent", buf, 0);
 	}
 
 	override function render( engine : h3d.Engine ) {
@@ -188,29 +247,5 @@ class HMDModel extends MeshPrimitive {
 		initCollider(poly);
 		return collider;
 	}
-
-	#if hxbit
-	override function customSerialize(ctx:hxbit.Serializer) {
-		ctx.addString(lib.resource.entry.path);
-		for( m in lib.header.models )
-			if( lib.header.geometries[m.geometry] == this.data ) {
-				ctx.addString(m.name);
-				break;
-			}
-	}
-	override function customUnserialize(ctx:hxbit.Serializer) {
-		var libPath = ctx.getString();
-		var modelPath = ctx.getString();
-		var ctx : hxd.fmt.hsd.Serializer = cast ctx;
-		lib = ctx.loadHMD(libPath);
-		for( m in lib.header.models )
-			if( m.name == modelPath ) {
-				this.data = lib.header.geometries[m.geometry];
-				@:privateAccess lib.cachedPrimitives[m.geometry] = this;
-				break;
-			}
-		dataPosition = lib.header.dataPosition;
-	}
-	#end
 
 }

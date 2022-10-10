@@ -63,6 +63,11 @@ class Shader {
 		throw "assert";
 	}
 
+	public function fillParams(buf:h3d.shader.Buffers.ShaderBuffers, mapping: Array<Int>, offset: Int) {
+		throw "assert";
+		return offset;
+	}
+
 	function updateConstantsFinal( globals : Globals ) {
 		var c = shader.consts;
 		while( c != null ) {

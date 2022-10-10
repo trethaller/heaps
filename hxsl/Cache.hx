@@ -477,6 +477,8 @@ class Cache {
 		if( c.buffers == null )
 			c.bufferCount = 0;
 		c.data = data;
+
+		// c.paramMap
 		return c;
 	}
 

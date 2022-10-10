@@ -126,20 +126,53 @@ class Macros {
 		}
 	}
 
-	static function addParamRec( eparams : Array<haxe.macro.Expr>, tparams : Array<Type>, e : haxe.macro.Expr, t : Type ) {
+	static function addParamRec( eparams : Array<haxe.macro.Expr>, tparams : Array<Type>, fillExprs : Array<haxe.macro.Expr>, e : haxe.macro.Expr, t : Type ) {
 		switch( t ) {
 		case TStruct(vl):
 			for( v in vl )
-				addParamRec(eparams, tparams, { expr : EField(e, v.name), pos : e.pos }, v.type);
+				addParamRec(eparams, tparams, fillExprs, { expr : EField(e, v.name), pos : e.pos }, v.type);
 		default:
+			fillExprs.push(getFillExpr(eparams.length, e, t));
 			eparams.push(e);
 			tparams.push(t);
 		}
 	}
 
+	static function getFillExpr(idx: Int, field: haxe.macro.Expr, ft: Type) : haxe.macro.Expr {
+		var fexp = switch ft {
+			//case TInt:	
+			// case TBool:
+			case TFloat:
+				macro pbuf[idx] = $field;
+			// case TString:
+			// case TVec(size, t):
+			// case TMat3:
+			// case TMat4:
+			// case TMat3x4:
+			// case TBytes(size):
+			// case TSampler2D:
+			// case TSampler2DArray:
+			// case TSamplerCube:
+			case TStruct(vl):
+				throw "assert";
+			// case TArray(t, size):
+			// case TBuffer(t, size):
+			// case TMat2:
+			default: 
+				return macro {};
+		}
+		return macro {
+			var pbuf = #if hl (hl.Bytes.getArray((cast buf.params : Array<Single>)) : hl.BytesAccess<hl.F32>) #else buf.params #end;			
+			var idx = mapping[$v{idx} + offset];
+			if(idx > 0) {
+				$fexp;
+			};
+		}
+	}
+
 	static function buildFields( shader : ShaderData, inits : Array<{ v : TVar, e : Ast.TExpr }>, pos : Position ) {
 		var fields = new Array<Field>();
-		var globals = [], consts = [], params = [], eparams = [], tparams = [];
+		var globals = [], consts = [], params = [], eparams = [], tparams = [], fillExprs = [];
 		var metas = [{ name : ":noCompletion", pos : pos }, { name : ":keep", pos : pos }];
 		for( v in shader.vars ) {
 			var cpos = consts.length;
@@ -202,7 +235,7 @@ class Macros {
 				fields.push(f);
 				fields.push(f2);
 				params.push(name);
-				addParamRec(eparams, tparams, { expr : EConst(CIdent(name)), pos:pos }, v.type);
+				addParamRec(eparams, tparams, fillExprs, { expr : EConst(CIdent(name)), pos:pos }, v.type);
 				fields.push(fget);
 				fields.push(fset);
 
@@ -329,6 +362,20 @@ class Macros {
 				args : [ { name : "index", type : macro : Int }, { name : "val", type : macro : Float } ],
 				expr : {
 					expr : ESwitch(macro index, [for( i in 0...tparams.length ) if( tparams[i] == TFloat ) { values : [macro $v{i}], expr : macro ${eparams[i]} = val }], macro {}),
+					pos : pos,
+				},
+			}),
+			access : [AOverride],
+		});
+
+		fillExprs.push( macro { return $v{params.length} });
+		fields.push( {
+			name : "fillParams",
+			pos : pos,
+			kind : FFun( {
+				args : [ { name : "buf", type : macro : h3d.shader.Buffers.ShaderBuffers }, { name : "mapping", type : macro : Array<Int> }, { name : "offset", type : macro : Int } ],
+				expr : {
+					expr : EBlock(fillExprs),
 					pos : pos,
 				},
 			}),

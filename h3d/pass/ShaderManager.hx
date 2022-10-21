@@ -216,7 +216,7 @@ class ShaderManager {
 	static var counter = new Map<String, Int>();
 
 	public function fillParams( buf : h3d.shader.Buffers, s : hxsl.RuntimeShader, shaders : hxsl.ShaderList ) {
-		function fastFill(tag: String, buf:h3d.shader.Buffers.ShaderBuffers, s:hxsl.RuntimeShader.RuntimeShaderData) {
+		inline function fastFill(tag: String, buf:h3d.shader.Buffers.ShaderBuffers, s:hxsl.RuntimeShader.RuntimeShaderData) {
 			var i = shaders;
 			var offset = 0;
 			while(i != null) {
@@ -227,7 +227,7 @@ class ShaderManager {
 
 		var curInstance = -1;
 		var curInstanceValue = null;
-		function getInstance( index : Int ) {
+		inline function getInstance( index : Int ) {
 			if( curInstance == index )
 				return curInstanceValue;
 			var si = shaders;
@@ -236,7 +236,7 @@ class ShaderManager {
 			curInstanceValue = si.s;
 			return curInstanceValue;
 		}
-		function fill(tag: String, buf:h3d.shader.Buffers.ShaderBuffers, s:hxsl.RuntimeShader.RuntimeShaderData) {
+		inline function fill(tag: String, buf:h3d.shader.Buffers.ShaderBuffers, s:hxsl.RuntimeShader.RuntimeShaderData) {
 			var p = s.params;
 			var ptr = getPtr(buf.params);
 

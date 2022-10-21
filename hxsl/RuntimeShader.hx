@@ -57,6 +57,7 @@ class RuntimeShaderData {
 	public var bufferCount : Int;
 	public var consts : Array<Float>;
 	public var paramMap : Array<Int>;
+	public var perObjGlobals : Array<AllocParam>;
 	public function new() {
 	}
 }

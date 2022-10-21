@@ -239,9 +239,14 @@ class ShaderManager {
 			var p = s.params;
 			var ptr = getPtr(buf.params);
 
+			// if(s.perObjGlobals != null) {
+			// 	for(p in s.perObjGlobals) {
+			// 		var v = getParamValue(p, shaders);
+			// 		fillRec(v, p.type, ptr, p.pos);
+			// 	}
+			// }
+		
 			while( p != null ) {
-				var v : Dynamic;
-
 				if( p.perObjectGlobal == null ) {
 					if( p.type == TFloat ) {
 						var i = getInstance(p.instance);
@@ -250,15 +255,17 @@ class ShaderManager {
 						p = p.next;
 						continue;
 					}
-					v = getInstance(p.instance).getParamValue(p.index);
+					var v = getInstance(p.instance).getParamValue(p.index);
 					if( v == null ) throw "Missing param value " + curInstanceValue + "." + p.name;
-
+					fillRec(v, p.type, ptr, p.pos);
 					// trace(tag, getInstance(p.instance), p.name, v, p.type, p.index, p.pos);
-				} else
-					v = getParamValue(p, shaders);
-				fillRec(v, p.type, ptr, p.pos);
+				} else {
+					var v = getParamValue(p, shaders);
+					fillRec(v, p.type, ptr, p.pos);
+				}
 				p = p.next;
 			}
+			
 			var tid = 0;
 			var p = s.textures;
 			while( p != null ) {
@@ -337,23 +344,31 @@ class ShaderManager {
 			var p = s.params;
 			var pmap = emptyMap.copy();
 			var count = 0;
+			
 
 			while(p != null) {
-				var i = getInstance(p.instance);
-				if(i != null && p.index >= 0) {
-					if(p.instance > shOffsets.length)
-						throw "!";
-					var soffset = shOffsets[p.instance-1];
-					var idx = soffset + p.index;
-					//trace(tag, i, p.name, soffset, p.index);
-					// while(idx > pmap.length)
-					// 	pmap.push(-1);
-					if(idx >= pmap.length)
-						throw "!";
-					pmap[idx] = p.pos;
+				if(p.perObjectGlobal != null) {
+					if(s.perObjGlobals == null)
+						s.perObjGlobals = [];
+					s.perObjGlobals.push(p);
 				}
-				else if(p.perObjectGlobal == null)
-					throw "unknown param";
+				else {
+					var i = getInstance(p.instance);
+					if(i != null && p.index >= 0) {
+						if(p.instance > shOffsets.length)
+							throw "!";
+						var soffset = shOffsets[p.instance-1];
+						var idx = soffset + p.index;
+						//trace(tag, i, p.name, soffset, p.index);
+						// while(idx > pmap.length)
+						// 	pmap.push(-1);
+						if(idx >= pmap.length)
+							throw "!";
+						pmap[idx] = p.pos;
+					}
+					else
+						throw "unknown param";
+				}
 				p = p.next;
 			}
 			s.paramMap = pmap;

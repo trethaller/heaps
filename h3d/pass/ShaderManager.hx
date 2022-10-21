@@ -24,84 +24,85 @@ class ShaderManager {
 	}
 
 	@:noDebug
-	function fillRec( v : Dynamic, type : hxsl.Ast.Type, out : #if hl hl.BytesAccess<hl.F32> #else h3d.shader.Buffers.ShaderBufferData #end, pos : Int ) {
+	function fillRec( v : Dynamic, type : hxsl.Ast.Type, out : #if hl hl.BytesAccess<hl.F32> #else h3d.shader.Buffers.ShaderBufferData #end, pos : Int) {
+		inline function set(v: Float) { out[pos++] = v; }
 		switch( type ) {
 		case TInt:
-			out[pos] = v;
+			set(v);
 			return 1;
 		case TFloat:
-			out[pos] = v;
+			set(v);
 			return 1;
 		case TVec(n, _):
 			var v : h3d.Vector = v;
-			out[pos++] = v.x;
-			out[pos++] = v.y;
+			set(v.x);
+			set(v.y);
 			switch( n ) {
 			case 3:
-				out[pos++] = v.z;
+				set(v.z);
 			case 4:
-				out[pos++] = v.z;
-				out[pos++] = v.w;
+				set(v.z);
+				set(v.w);
 			}
 			return n;
 		case TMat4:
 			var m : h3d.Matrix = v;
-			out[pos++] = m._11;
-			out[pos++] = m._21;
-			out[pos++] = m._31;
-			out[pos++] = m._41;
-			out[pos++] = m._12;
-			out[pos++] = m._22;
-			out[pos++] = m._32;
-			out[pos++] = m._42;
-			out[pos++] = m._13;
-			out[pos++] = m._23;
-			out[pos++] = m._33;
-			out[pos++] = m._43;
-			out[pos++] = m._14;
-			out[pos++] = m._24;
-			out[pos++] = m._34;
-			out[pos++] = m._44;
+			set(m._11);
+			set(m._21);
+			set(m._31);
+			set(m._41);
+			set(m._12);
+			set(m._22);
+			set(m._32);
+			set(m._42);
+			set(m._13);
+			set(m._23);
+			set(m._33);
+			set(m._43);
+			set(m._14);
+			set(m._24);
+			set(m._34);
+			set(m._44);
 			return 16;
 		case TMat3x4:
 			var m : h3d.Matrix = v;
-			out[pos++] = m._11;
-			out[pos++] = m._21;
-			out[pos++] = m._31;
-			out[pos++] = m._41;
-			out[pos++] = m._12;
-			out[pos++] = m._22;
-			out[pos++] = m._32;
-			out[pos++] = m._42;
-			out[pos++] = m._13;
-			out[pos++] = m._23;
-			out[pos++] = m._33;
-			out[pos++] = m._43;
+			set(m._11);
+			set(m._21);
+			set(m._31);
+			set(m._41);
+			set(m._12);
+			set(m._22);
+			set(m._32);
+			set(m._42);
+			set(m._13);
+			set(m._23);
+			set(m._33);
+			set(m._43);
 			return 12;
 		case TMat3:
 			var m : h3d.Matrix = v;
-			out[pos++] = m._11;
-			out[pos++] = m._21;
-			out[pos++] = m._31;
-			out[pos++] = 0;
-			out[pos++] = m._12;
-			out[pos++] = m._22;
-			out[pos++] = m._32;
-			out[pos++] = 0;
-			out[pos++] = m._13;
-			out[pos++] = m._23;
-			out[pos++] = m._33;
-			out[pos++] = 0;
+			set(m._11);
+			set(m._21);
+			set(m._31);
+			set(0);
+			set(m._12);
+			set(m._22);
+			set(m._32);
+			set(0);
+			set(m._13);
+			set(m._23);
+			set(m._33);
+			set(0);
 			return 12;
 		case TArray(TVec(4,VFloat), SConst(len)):
 			var v : Array<h3d.Vector> = v;
 			for( i in 0...len ) {
 				var n = v[i];
 				if( n == null ) break;
-				out[pos++] = n.x;
-				out[pos++] = n.y;
-				out[pos++] = n.z;
-				out[pos++] = n.w;
+				set(n.x);
+				set(n.y);
+				set(n.z);
+				set(n.w);
 			}
 			return len * 4;
 		case TArray(TMat3x4, SConst(len)):
@@ -109,18 +110,18 @@ class ShaderManager {
 			for( i in 0...len ) {
 				var m = v[i];
 				if( m == null ) break;
-				out[pos++] = m._11;
-				out[pos++] = m._21;
-				out[pos++] = m._31;
-				out[pos++] = m._41;
-				out[pos++] = m._12;
-				out[pos++] = m._22;
-				out[pos++] = m._32;
-				out[pos++] = m._42;
-				out[pos++] = m._13;
-				out[pos++] = m._23;
-				out[pos++] = m._33;
-				out[pos++] = m._43;
+				set(m._11);
+				set(m._21);
+				set(m._31);
+				set(m._41);
+				set(m._12);
+				set(m._22);
+				set(m._32);
+				set(m._42);
+				set(m._13);
+				set(m._23);
+				set(m._33);
+				set(m._43);
 			}
 			return len * 12;
 		case TArray(TFloat, SConst(len)):
@@ -128,7 +129,7 @@ class ShaderManager {
 			var size = 0;
 			var count = v.length < len ? v.length : len;
 			for( i in 0...count )
-				out[pos++] = v[i];
+				set(v[i]);
 			return len;
 		case TArray(t, SConst(len)):
 			var v : Array<Dynamic> = v;
@@ -215,7 +216,7 @@ class ShaderManager {
 	static var counter = new Map<String, Int>();
 
 	public function fillParams( buf : h3d.shader.Buffers, s : hxsl.RuntimeShader, shaders : hxsl.ShaderList ) {
-		inline function fastFill(tag: String, buf:h3d.shader.Buffers.ShaderBuffers, s:hxsl.RuntimeShader.RuntimeShaderData) {
+		function fastFill(tag: String, buf:h3d.shader.Buffers.ShaderBuffers, s:hxsl.RuntimeShader.RuntimeShaderData) {
 			var i = shaders;
 			var offset = 0;
 			while(i != null) {
@@ -239,33 +240,35 @@ class ShaderManager {
 			var p = s.params;
 			var ptr = getPtr(buf.params);
 
-			// if(s.perObjGlobals != null) {
-			// 	for(p in s.perObjGlobals) {
-			// 		var v = getParamValue(p, shaders);
-			// 		fillRec(v, p.type, ptr, p.pos);
-			// 	}
-			// }
-		
-			while( p != null ) {
-				if( p.perObjectGlobal == null ) {
-					if( p.type == TFloat ) {
-						var i = getInstance(p.instance);
-						ptr[p.pos] = i.getParamFloatValue(p.index);
-						// trace(tag, i, p.name, ptr[p.pos], p.type, p.index, p.pos);
-						p = p.next;
-						continue;
-					}
-					var v = getInstance(p.instance).getParamValue(p.index);
-					if( v == null ) throw "Missing param value " + curInstanceValue + "." + p.name;
-					fillRec(v, p.type, ptr, p.pos);
-					// trace(tag, getInstance(p.instance), p.name, v, p.type, p.index, p.pos);
-				} else {
+			if(s.perObjGlobals != null) {
+				for(p in s.perObjGlobals) {
 					var v = getParamValue(p, shaders);
 					fillRec(v, p.type, ptr, p.pos);
 				}
-				p = p.next;
 			}
-			
+
+			if(s.paramMap == emptyParams) {
+				while( p != null ) {
+					if( p.perObjectGlobal == null ) {
+						if( p.type == TFloat ) {
+							var i = getInstance(p.instance);
+							ptr[p.pos] = i.getParamFloatValue(p.index);
+							// trace(tag, i, p.name, ptr[p.pos], p.type, p.index, p.pos);
+							p = p.next;
+							continue;
+						}
+						var v = getInstance(p.instance).getParamValue(p.index);
+						if( v == null ) throw "Missing param value " + curInstanceValue + "." + p.name;
+						fillRec(v, p.type, ptr, p.pos);
+						// trace(tag, getInstance(p.instance), p.name, v, p.type, p.index, p.pos);
+					} else {
+						var v = getParamValue(p, shaders);
+						fillRec(v, p.type, ptr, p.pos);
+					}
+					p = p.next;
+				}
+			}
+
 			var tid = 0;
 			var p = s.textures;
 			while( p != null ) {
@@ -344,7 +347,6 @@ class ShaderManager {
 			var p = s.params;
 			var pmap = emptyMap.copy();
 			var count = 0;
-			
 
 			while(p != null) {
 				if(p.perObjectGlobal != null) {

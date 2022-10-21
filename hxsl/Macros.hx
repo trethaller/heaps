@@ -126,46 +126,152 @@ class Macros {
 		}
 	}
 
-	static function addParamRec( eparams : Array<haxe.macro.Expr>, tparams : Array<Type>, fillExprs : Array<haxe.macro.Expr>, e : haxe.macro.Expr, t : Type ) {
-		switch( t ) {
+	static function addParamRec( eparams : Array<haxe.macro.Expr>, tparams : Array<Type>, fillExprs : Array<haxe.macro.Expr>, e : haxe.macro.Expr, v : TVar ) {
+		switch( v.type ) {
 		case TStruct(vl):
 			for( v in vl )
-				addParamRec(eparams, tparams, fillExprs, { expr : EField(e, v.name), pos : e.pos }, v.type);
+				addParamRec(eparams, tparams, fillExprs, { expr : EField(e, v.name), pos : e.pos }, v);
 		default:
-			fillExprs.push(getFillExpr(eparams.length, e, t));
+			fillExprs.push(getFillExpr(eparams.length, e, v));
 			eparams.push(e);
-			tparams.push(t);
+			tparams.push(v.type);
 		}
 	}
 
-	static function getFillExpr(idx: Int, field: haxe.macro.Expr, ft: Type) : haxe.macro.Expr {
-		var fexp = switch ft {
-			//case TInt:	
-			// case TBool:
-			case TFloat:
-				macro pbuf[idx] = $field;
-			// case TString:
-			// case TVec(size, t):
-			// case TMat3:
-			// case TMat4:
-			// case TMat3x4:
-			// case TBytes(size):
-			// case TSampler2D:
-			// case TSampler2DArray:
-			// case TSamplerCube:
-			case TStruct(vl):
-				throw "assert";
-			// case TArray(t, size):
-			// case TBuffer(t, size):
-			// case TMat2:
-			default: 
-				return macro {};
+	static function getFillExpr(idx: Int, e: haxe.macro.Expr, v: TVar) : haxe.macro.Expr {
+		if(v.isConst())
+			return macro {};
+
+		inline function set(_: haxe.macro.Expr, rexp: haxe.macro.Expr) {
+			return macro {
+				var va = out[pos];
+				var vb = $rexp;
+				if(hxd.Math.abs(va - vb) > 0.001) throw "" + va + " != " + vb + " " + $v{haxe.macro.ExprTools.toString(e)} + " " + Std.string(pos) + " " + $v{idx} + " " + offset + " " + $v{Context.getLocalClass().toString()};
+				++pos;
+				//out[pos++] = $rexp;
+			}
+		}
+
+		function getRec(e: haxe.macro.Expr, type: Type) : haxe.macro.Expr {
+			return switch type {
+				case TBool: throw "assert";
+				case TInt | TFloat:
+					set(macro out[pos], e);
+				case TVec(size, t):
+					var exps = [
+						set(macro out[pos++], macro $e.x),
+						set(macro out[pos++], macro $e.y)
+					];
+					if(size >= 3) exps.push(set(macro out[pos++], macro $e.z));
+					if(size >= 4) exps.push(set(macro out[pos++], macro $e.w));
+					macro $b{exps};
+				case TMat4:
+					macro $b{[
+						set(macro out[pos++], macro $e._11),
+						set(macro out[pos++], macro $e._21),
+						set(macro out[pos++], macro $e._31),
+						set(macro out[pos++], macro $e._41),
+						set(macro out[pos++], macro $e._12),
+						set(macro out[pos++], macro $e._22),
+						set(macro out[pos++], macro $e._32),
+						set(macro out[pos++], macro $e._42),
+						set(macro out[pos++], macro $e._13),
+						set(macro out[pos++], macro $e._23),
+						set(macro out[pos++], macro $e._33),
+						set(macro out[pos++], macro $e._43),
+						set(macro out[pos++], macro $e._14),
+						set(macro out[pos++], macro $e._24),
+						set(macro out[pos++], macro $e._34),
+						set(macro out[pos++], macro $e._44)
+					]};
+				case TMat3x4:
+					macro $b{[
+						set(macro out[pos++], macro $e._11),
+						set(macro out[pos++], macro $e._21),
+						set(macro out[pos++], macro $e._31),
+						set(macro out[pos++], macro $e._41),
+						set(macro out[pos++], macro $e._12),
+						set(macro out[pos++], macro $e._22),
+						set(macro out[pos++], macro $e._32),
+						set(macro out[pos++], macro $e._42),
+						set(macro out[pos++], macro $e._13),
+						set(macro out[pos++], macro $e._23),
+						set(macro out[pos++], macro $e._33),
+						set(macro out[pos++], macro $e._43),
+					]};
+				case TMat3:
+					macro $b{[
+						set(macro out[pos++], macro $e._11),
+						set(macro out[pos++], macro $e._21),
+						set(macro out[pos++], macro $e._31),
+						set(macro out[pos++], macro 0),
+						set(macro out[pos++], macro $e._12),
+						set(macro out[pos++], macro $e._22),
+						set(macro out[pos++], macro $e._32),
+						set(macro out[pos++], macro 0),
+						set(macro out[pos++], macro $e._13),
+						set(macro out[pos++], macro $e._23),
+						set(macro out[pos++], macro $e._33),
+						set(macro out[pos++], macro 0),
+					]};
+				case TArray(TVec(4,VFloat), SConst(len)):
+					macro {
+						for( i in 0...$v{len} ) {
+							var n = $e[i];
+							if( n == null ) break;
+							${set(macro out[pos++], macro n.x)};
+							${set(macro out[pos++], macro n.y)};
+							${set(macro out[pos++], macro n.z)};
+							${set(macro out[pos++], macro n.w)};
+						}
+					}
+				case TArray(TMat3x4, SConst(len)):
+					macro {
+						for( i in 0...$v{len} ) {
+							var m = $e[i];
+							if( m == null ) break;
+							${set(macro out[pos++], macro m._11)};
+							${set(macro out[pos++], macro m._21)};
+							${set(macro out[pos++], macro m._31)};
+							${set(macro out[pos++], macro m._41)};
+							${set(macro out[pos++], macro m._12)};
+							${set(macro out[pos++], macro m._22)};
+							${set(macro out[pos++], macro m._32)};
+							${set(macro out[pos++], macro m._42)};
+							${set(macro out[pos++], macro m._13)};
+							${set(macro out[pos++], macro m._23)};
+							${set(macro out[pos++], macro m._33)};
+							${set(macro out[pos++], macro m._43)};
+						}
+					}
+				case TArray(TFloat, SConst(len)):
+					macro {
+						var size = 0;
+						var count = v.length < $v{len} ? v.length : $v{len};
+						for( i in 0...count )
+							${set(macro out[pos++], macro $e[i])};
+					}
+
+				case TArray(t, SConst(len)):
+					macro {
+						for( i in 0...$v{len} ) {
+							${getRec(macro $e[i], t)}
+						}
+					}
+				case TStruct(vl):
+					return macro $b{[ for(v in vl) {
+						var fname = v.name;
+						getRec(macro $e.$fname, v.type);
+			 	}]};
+				default:
+					return macro {};
+			}
 		}
 		return macro {
-			var pbuf = #if hl (hl.Bytes.getArray((cast buf.params : Array<Single>)) : hl.BytesAccess<hl.F32>) #else buf.params #end;			
-			var idx = mapping[$v{idx} + offset];
-			if(idx > 0) {
-				$fexp;
+			var out = #if hl (hl.Bytes.getArray((cast buf.params : Array<Single>)) : hl.BytesAccess<hl.F32>) #else buf.params #end;
+			var pos = mapping[$v{idx} + offset];
+			if(pos >= 0) {
+				${getRec(e, v.type)};
 			};
 		}
 	}
@@ -235,7 +341,7 @@ class Macros {
 				fields.push(f);
 				fields.push(f2);
 				params.push(name);
-				addParamRec(eparams, tparams, fillExprs, { expr : EConst(CIdent(name)), pos:pos }, v.type);
+				addParamRec(eparams, tparams, fillExprs, { expr : EConst(CIdent(name)), pos:pos }, v);
 				fields.push(fget);
 				fields.push(fset);
 
@@ -374,9 +480,10 @@ class Macros {
 			pos : pos,
 			kind : FFun( {
 				args : [ { name : "buf", type : macro : h3d.shader.Buffers.ShaderBuffers }, { name : "mapping", type : macro : Array<Int> }, { name : "offset", type : macro : Int } ],
-				expr : {
-					expr : EBlock(fillExprs),
-					pos : pos,
+				expr : macro {
+					if(buf == null)	return $v{params.length};
+					$b{fillExprs};
+					return $v{params.length};
 				},
 			}),
 			access : [AOverride],
@@ -460,6 +567,7 @@ class Macros {
 							supFields.remove("setParamValue");
 							supFields.remove("setParamFloatValue");
 							supFields.remove("clone");
+							supFields.remove("fillParams");
 							csup = tsup.superClass;
 						} while( true);
 						var name = Std.string(c);

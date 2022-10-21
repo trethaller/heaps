@@ -171,14 +171,17 @@ class ShaderManager {
 		#end
 	}
 
+	public function getGlobalParam( p : hxsl.RuntimeShader.AllocParam, shaders : hxsl.ShaderList) {
+		var v : Dynamic = globals.fastGet(p.perObjectGlobal.gid);
+		if( v == null ) throw "Missing global value " + p.perObjectGlobal.path+" for shader "+shaderInfo(shaders,p.perObjectGlobal.path);
+		if( p.type.match(TChannel(_)) )
+			return v.texture;
+		return v;
+	}
+
 	public inline function getParamValue( p : hxsl.RuntimeShader.AllocParam, shaders : hxsl.ShaderList, opt = false ) : Dynamic {
-		if( p.perObjectGlobal != null ) {
-			var v : Dynamic = globals.fastGet(p.perObjectGlobal.gid);
-			if( v == null ) throw "Missing global value " + p.perObjectGlobal.path+" for shader "+shaderInfo(shaders,p.perObjectGlobal.path);
-			if( p.type.match(TChannel(_)) )
-				return v.texture;
-			return v;
-		}
+		if( p.perObjectGlobal != null )
+			return getGlobalParam(p, shaders);
 		var si = shaders;
 		var n = p.instance;
 		while( --n > 0 ) si = si.next;
@@ -212,28 +215,18 @@ class ShaderManager {
 	static var counter = new Map<String, Int>();
 
 	public function fillParams( buf : h3d.shader.Buffers, s : hxsl.RuntimeShader, shaders : hxsl.ShaderList ) {
-		{
-			inline function fill(buf:h3d.shader.Buffers.ShaderBuffers, s:hxsl.RuntimeShader.RuntimeShaderData) {
-				var i = shaders;
-				var offset = 0;
-				while(i != null) {
-					offset = i.s.fillParams(buf, s.paramMap, offset);
-					i = i.next;
-				}
-
-				/*
-				// 0: alpha
-				var idx = paramsMap[0 + offset];
-				if(idx >= 0) {
-					buf[idx++] = alpha;
-				}
-				return offset + 1;
-				*/
+		inline function fastFill(tag: String, buf:h3d.shader.Buffers.ShaderBuffers, s:hxsl.RuntimeShader.RuntimeShaderData) {
+			var i = shaders;
+			var offset = 0;
+			while(i != null) {
+				offset += i.s.fillParams(buf, s.paramMap, offset);
+				i = i.next;
 			}
 		}
+
 		var curInstance = -1;
 		var curInstanceValue = null;
-		inline function getInstance( index : Int ) {
+		function getInstance( index : Int ) {
 			if( curInstance == index )
 				return curInstanceValue;
 			var si = shaders;
@@ -242,13 +235,9 @@ class ShaderManager {
 			curInstanceValue = si.s;
 			return curInstanceValue;
 		}
-		inline function fill(buf:h3d.shader.Buffers.ShaderBuffers, s:hxsl.RuntimeShader.RuntimeShaderData) {
+		function fill(tag: String, buf:h3d.shader.Buffers.ShaderBuffers, s:hxsl.RuntimeShader.RuntimeShaderData) {
 			var p = s.params;
 			var ptr = getPtr(buf.params);
-
-			inline function log(p : hxsl.RuntimeShader.AllocParam) {
-				//counter[curInstanceValue + "." + p.name]++;
-			}
 
 			while( p != null ) {
 				var v : Dynamic;
@@ -257,14 +246,16 @@ class ShaderManager {
 					if( p.type == TFloat ) {
 						var i = getInstance(p.instance);
 						ptr[p.pos] = i.getParamFloatValue(p.index);
+						// trace(tag, i, p.name, ptr[p.pos], p.type, p.index, p.pos);
 						p = p.next;
 						continue;
 					}
 					v = getInstance(p.instance).getParamValue(p.index);
 					if( v == null ) throw "Missing param value " + curInstanceValue + "." + p.name;
+
+					// trace(tag, getInstance(p.instance), p.name, v, p.type, p.index, p.pos);
 				} else
 					v = getParamValue(p, shaders);
-				log(p);
 				fillRec(v, p.type, ptr, p.pos);
 				p = p.next;
 			}
@@ -279,7 +270,6 @@ class ShaderManager {
 						buf.tex[tid++] = arr[i];
 				} else
 					buf.tex[tid++] = t;
-				log(p);
 				p = p.next;
 			}
 			var p = s.buffers;
@@ -287,12 +277,17 @@ class ShaderManager {
 			while( p != null ) {
 				var b : h3d.Buffer = getParamValue(p, shaders, !STRICT);
 				buf.buffers[bid++] = b;
-				log(p);
 				p = p.next;
 			}
 		}
-		fill(buf.vertex, s.vertex);
-		fill(buf.fragment, s.fragment);
+
+		fill("vert", buf.vertex, s.vertex);
+		fill("frag", buf.fragment, s.fragment);
+
+		if(s.vertex.paramMap != emptyParams) {
+			fastFill("vert", buf.vertex, s.vertex);
+			fastFill("frag", buf.fragment, s.fragment);
+		}
 	}
 
 	static public function dumpLog() {
@@ -301,55 +296,85 @@ class ShaderManager {
 		trace(g);
 	}
 
+	var emptyParams : Array<Int> = [];
+	function calcParamMap(shaders : hxsl.ShaderList, s: hxsl.RuntimeShader) {
+		// var curInstance = -1;
+		// var curInstanceValue = null;
+		function getInstance( index : Int ) {
+			// if( curInstance == index )
+			// 	return curInstanceValue;
+			var si = shaders;
+			// curInstance = index;
+			while( --index > 0 ) si = si.next;
+			// curInstanceValue = si.s;
+			return si;
+		}
+
+		var shOffsets : Array<Int> = [];
+		var emptyMap = null;
+		{
+			var si = shaders;
+			var offset = 0;
+			var idx = 0;
+			while(si != null) {
+				shOffsets[idx++] = offset;
+				var nparams = si.s.fillParams(null, null, offset);
+				if(nparams < 0) {
+					// Found a dynamic shader in the list, fallback to dynamic fillParams
+					s.vertex.paramMap = emptyParams;
+					s.fragment.paramMap = emptyParams;
+					return;
+				}
+
+				offset += nparams;
+				si = si.next;
+			}
+
+			emptyMap = [for(i in 0...offset) -1];
+		}
+
+		function mapParams(tag: String, s:hxsl.RuntimeShader.RuntimeShaderData) {
+			var p = s.params;
+			var pmap = emptyMap.copy();
+			var count = 0;
+
+			while(p != null) {
+				var i = getInstance(p.instance);
+				if(i != null && p.index >= 0) {
+					if(p.instance > shOffsets.length)
+						throw "!";
+					var soffset = shOffsets[p.instance-1];
+					var idx = soffset + p.index;
+					//trace(tag, i, p.name, soffset, p.index);
+					// while(idx > pmap.length)
+					// 	pmap.push(-1);
+					if(idx >= pmap.length)
+						throw "!";
+					pmap[idx] = p.pos;
+				}
+				else if(p.perObjectGlobal == null)
+					throw "unknown param";
+				p = p.next;
+			}
+			s.paramMap = pmap;
+
+			//trace(tag, "-- " + pmap);
+		}
+
+		mapParams("vert", s.vertex);
+		mapParams("frag", s.fragment);
+
+		trace("---- Optimized " + s.signature);
+	}
+
 	public function compileShaders( shaders : hxsl.ShaderList, batchMode : Bool = false ) {
 		globals.resetChannels();
 		for( s in shaders ) s.updateConstants(globals);
 		currentOutput.next = shaders;
 		var s = shaderCache.link(currentOutput, batchMode);
 
-
-		var curInstance = -1;
-		var curInstanceValue = null;
-		inline function getInstance( index : Int ) {
-			if( curInstance == index )
-				return curInstanceValue;
-			var si = shaders;
-			curInstance = index;
-			while( --index > 0 ) si = si.next;
-			curInstanceValue = si.s;
-			return curInstanceValue;
-		}
-
-		var shOffsets = [];
-		{
-		// 	var sh = shaders;
-		// 	while(sh != null) {
-		// 		var offset = sh.s.fillParams(null, 0);
-		// 	}
-		}
-		
-		// for(sh in shaders) {
-			
-		// }
-
-		function mapParams(s:hxsl.RuntimeShader.RuntimeShaderData) {
-			// s0 p0 s1 p0 s1 p1 s0 p1
-			//s.paramMap = [];
-			var p = s.params;
-			var count = 0;
-			
-			//var groups = new Map<hxsl.Shader, Int>();
-			var mapping = [];
-
-			while(p != null) {
-				var i = getInstance(p.instance);
-				//var soffset =
-				p.index;
-
-				p = p.next;
-			}
-
-		}
+		if(s.vertex.paramMap == null)
+			calcParamMap(shaders, s);
 
 		currentOutput.next = null;
 		return s;

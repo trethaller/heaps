@@ -262,8 +262,9 @@ class Macros {
 					macro throw $v{"cannot fill " + v.name};
 			}
 		}
+		var isHl = Context.defined("hl");
 		return macro {
-			var out = #if hl (hl.Bytes.getArray((cast buf.params : Array<Single>)) : hl.BytesAccess<hl.F32>) #else buf.params #end;
+			var out = ${if(isHl) macro (hl.Bytes.getArray((cast buf.params : Array<Single>)) : hl.BytesAccess<hl.F32>) else macro buf.params};
 			var pos = mapping[$v{idx} + offset];
 			if(pos >= 0) {
 				${getRec(e, v.type)};

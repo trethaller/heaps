@@ -308,15 +308,15 @@ class ShaderManager {
 
 	var emptyParams : Array<Int> = [];
 	function calcParamMap(shaders : hxsl.ShaderList, s: hxsl.RuntimeShader) {
-		// var curInstance = -1;
-		// var curInstanceValue = null;
-		function getInstance( index : Int ) {
-			// if( curInstance == index )
-			// 	return curInstanceValue;
+		var curInstance = -1;
+		var curInstanceValue = null;
+		inline function getInstance( index : Int ) {
+			if( curInstance == index )
+			 	return curInstanceValue;
 			var si = shaders;
-			// curInstance = index;
+			curInstance = index;
 			while( --index > 0 ) si = si.next;
-			// curInstanceValue = si.s;
+			curInstanceValue = si;
 			return si;
 		}
 
@@ -358,14 +358,14 @@ class ShaderManager {
 					var i = getInstance(p.instance);
 					if(i != null && p.index >= 0) {
 						if(p.instance > shOffsets.length)
-							throw "!";
+							throw "assert";
 						var soffset = shOffsets[p.instance-1];
 						var idx = soffset + p.index;
 						//trace(tag, i, p.name, soffset, p.index);
 						// while(idx > pmap.length)
 						// 	pmap.push(-1);
 						if(idx >= pmap.length)
-							throw "!";
+							throw "assert";
 						pmap[idx] = p.pos;
 					}
 					else
@@ -380,8 +380,6 @@ class ShaderManager {
 
 		mapParams("vert", s.vertex);
 		mapParams("frag", s.fragment);
-
-		trace("---- Optimized " + s.signature);
 	}
 
 	public function compileShaders( shaders : hxsl.ShaderList, batchMode : Bool = false ) {

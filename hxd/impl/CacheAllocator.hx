@@ -72,12 +72,16 @@ class CacheAllocator extends Allocator {
 	var curMemory : Int = 0;
 	var curBuffers : Int = 0;
 
-	public function new(debug = false) {
+	var stats : { bufferAllocs : Map<Int,Int>, bufferDisposes : Map<Int,Int>, indexAllocs : Map<Int,Int>, indexDisposes : Map<Int,Int> };
+
+	public function new(debug = false, stats = false) {
 		super();
 		if ( debug ) {
 			buffersLookup = [];
 			indexBuffersLookup = [];
 		}
+		if ( stats )
+			this.stats = { bufferAllocs: [], bufferDisposes: [], indexAllocs: [], indexDisposes: [] };
 	}
 
 	function getId(vertices:Int, format:hxd.BufferFormat, flags:BufferFlags) {
@@ -88,6 +92,7 @@ class CacheAllocator extends Allocator {
 		if( vertices >= MAX_VERTICES )
 			return super.allocBuffer(vertices,format,flags);
 
+		if ( stats != null ) stats.bufferAllocs.set(vertices, (stats.bufferAllocs.get(vertices) ?? 0) + 1);
 		checkFrame();
 		var id = getId(vertices, format, flags);
 		var c = buffers.get(id);
@@ -121,11 +126,13 @@ class CacheAllocator extends Allocator {
 				throw "Buffer already disposed";
 			buffersLookup.set(b, true);
 		}
+		if ( stats != null ) stats.bufferDisposes.set(b.vertices, (stats.bufferDisposes.get(b.vertices) ?? 0) + 1);
 		c.put(b);
 		checkGC();
 	}
 
 	override function allocIndexBuffer( count : Int, is32 : Bool = false ) {
+		if ( stats != null ) stats.indexAllocs.set(count, (stats.indexAllocs.get(count) ?? 0) + 1);
 		var id = (count << 1) + (is32 ? 1 : 0);
 		checkFrame();
 		var c = indexBuffers.get(id);
@@ -156,6 +163,7 @@ class CacheAllocator extends Allocator {
 				throw "Index buffer already disposed";
 			indexBuffersLookup.set(i, true);
 		}
+		if ( stats != null ) stats.indexDisposes.set(i.count, (stats.indexDisposes.get(i.count) ?? 0) + 1);
 		c.put(i);
 		checkGC();
 	}
@@ -226,6 +234,41 @@ class CacheAllocator extends Allocator {
 		indexBuffers = [];
 		curMemory = 0;
 		curBuffers = 0;
+	}
+
+	public function dumpStats( ?file : String ) {
+		if ( stats == null ) return;
+		if ( file == null ) file = "cache_alloc_stats.txt";
+		var out = new StringBuf();
+		inline function dumpSection(name:String, map:Map<Int,Int>) {
+			out.add(name);
+			out.add(":\n");
+			var keys = [for (k in map.keys()) k];
+			keys.sort(Reflect.compare);
+			for ( k in keys ) {
+				out.add('  $k: ${map.get(k)}\n');
+			}
+			out.add("\n");
+		}
+		dumpSection("Buffer allocs", stats.bufferAllocs);
+		dumpSection("Buffer disposes", stats.bufferDisposes);
+		dumpSection("Index allocs", stats.indexAllocs);
+		dumpSection("Index disposes", stats.indexDisposes);
+		out.add("Cached buffers:\n");
+		for ( id in buffers.keys() ) {
+			var c = buffers.get(id);
+			var vertices = id >> 16;
+			out.add('  vertices=$vertices: ${c.available.length} available, ${c.disposed.length} disposed\n');
+		}
+		out.add("\nCached index buffers:\n");
+		for ( id in indexBuffers.keys() ) {
+			var c = indexBuffers.get(id);
+			var count = id >> 1;
+			var is32 = (id & 1) != 0;
+			out.add('  count=$count is32=$is32: ${c.available.length} available, ${c.disposed.length} disposed\n');
+		}
+		out.add("\n");
+		sys.io.File.saveContent(file, out.toString());
 	}
 
 }

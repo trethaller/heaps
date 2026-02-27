@@ -11,6 +11,48 @@ class ObjectInstance {
 }
 
 @:allow(h3d.scene.Batcher)
+class BatchLibrary {
+	static final BATCH_START_FMT = hxd.BufferFormat.make([{ name : "Batch_Start", type : DFloat }]);
+	var primitives : Array<h3d.prim.BatchPrimitive> = [];
+	var instancesOffset : h3d.Buffer;
+
+	public function new() {
+	}
+
+	function getPrimitive( format : hxd.BufferFormat ) {
+		for ( p in primitives )
+			if ( p.vertexFormat == format )
+				return p;
+		var p = new h3d.prim.BatchPrimitive(format);
+		primitives.push(p);
+		return p;
+	}
+
+	public function dispose() {
+		for ( p in primitives )
+			p.dispose();
+		instancesOffset.dispose();
+	}
+
+	public function checkOffsetBuffer( instanceCount : Int ) {
+		if ( instancesOffset == null || instancesOffset.vertices < instanceCount || instancesOffset.isDisposed() ) {
+			if ( instancesOffset != null ) {
+				instancesOffset.dispose();
+				for ( p in primitives )
+					p.removeBuffer(instancesOffset);
+			}
+			var tmp = haxe.io.Bytes.alloc(4 * instanceCount);
+			for ( i in 0...instanceCount )
+				tmp.setFloat(i<<2, i);
+			instancesOffset = new h3d.Buffer(instanceCount, BATCH_START_FMT);
+			instancesOffset.uploadBytes(tmp, 0, instanceCount);
+			for ( p in primitives )
+				p.addBuffer(instancesOffset);
+		}
+	}
+}
+
+@:allow(h3d.scene.Batcher)
 class BatchGroup {
 	var batcher : Batcher;
 	var groupID : Int;
@@ -32,8 +74,6 @@ class BatchGroup {
 
 @:allow(h3d.scene.Batch)
 class Batcher extends h3d.scene.Object {
-	static final BATCH_START_FMT = hxd.BufferFormat.make([{ name : "Batch_Start", type : DFloat }]);
-
 	public var shadowMaxDistance = -1.0;
 	public var isRelative : Bool = false;
 	var followShader : FollowShader;
@@ -43,20 +83,26 @@ class Batcher extends h3d.scene.Object {
 	var groups : Array<BatchGroup> = [];
 
 	var batches : Array<Batch> = [];
-	var instancesOffset : h3d.Buffer;
+	var primToBatch : Map<h3d.prim.BatchPrimitive, Int> = [];
+	var library : BatchLibrary;
+	var shouldDisposeLibrary : Bool = false;
 
-	public function new( parent : h3d.scene.Object ) {
+	public function new( parent : h3d.scene.Object, library : BatchLibrary = null ) {
 		super(parent);
+		shouldDisposeLibrary = library != null;
+		this.library = shouldDisposeLibrary ? library : new BatchLibrary();
 		ignoreCollide = true;
 	}
 
 	function getBatchID( hmd : h3d.prim.HMDModel ) {
 		var format = @:privateAccess hmd.data.vertexFormat;
-		for ( i => b in batches )
-			if ( b.primitive.vertexFormat == format )
-				return i;
+		var prim = library.getPrimitive(format);
+		var batchID = primToBatch.get(prim);
+		if ( batchID != null )
+			return batchID;
 		var batchID = batches.length;
-		batches.push(new Batch(this, format));
+		batches.push(new Batch(this, prim));
+		primToBatch.set(prim, batchID);
 		return batchID;
 	}
 
@@ -149,27 +195,12 @@ class Batcher extends h3d.scene.Object {
 	override function onRemove() {
 		for ( b in batches)
 			b.dispose();
+		if ( shouldDisposeLibrary )
+			library.dispose();
 		groups.resize(0);
 		batches.resize(0);
 		freeGroupIDs.resize(0);
 		highestGroupID = 1;
-	}
-
-	function checkInstancesOffset( instanceCount : Int ) {
-		if ( instancesOffset == null || instancesOffset.vertices < instanceCount || instancesOffset.isDisposed() ) {
-			if ( instancesOffset != null ) {
-				instancesOffset.dispose();
-				for ( b in batches )
-					b.primitive.removeBuffer(instancesOffset);
-			}
-			var tmp = haxe.io.Bytes.alloc(4 * instanceCount);
-			for ( i in 0...instanceCount )
-				tmp.setFloat(i<<2, i);
-			instancesOffset = new h3d.Buffer(instanceCount, BATCH_START_FMT);
-			instancesOffset.uploadBytes(tmp, 0, instanceCount);
-			for ( b in batches )
-				b.primitive.addBuffer(instancesOffset);
-		}
 	}
 }
 
@@ -327,9 +358,9 @@ private class Batch {
 
 	var cullingShader = new BatchCulling();
 
-	public function new( b : Batcher, format : hxd.BufferFormat ) {
+	public function new( b : Batcher, prim : h3d.prim.BatchPrimitive ) {
 		batcher = b;
-		primitive = new h3d.prim.BatchPrimitive(format);
+		primitive = prim;
 	}
 
 	public function addModel( mesh : h3d.scene.Mesh ) : Int {
@@ -394,6 +425,8 @@ private class Batch {
 	public function uploadPrimitive(ctx : h3d.scene.RenderContext) {
 		if ( primitive.buffer == null || primitive.buffer.isDisposed() ) {
 			primitive.alloc(ctx.engine);
+			if ( batcher.library.instancesOffset != null )
+				primitive.addBuffer(batcher.library.instancesOffset);
 			if ( needLogicNormal )
 				primitive.addLogicNormal();
 		}
@@ -472,7 +505,7 @@ private class Batch {
 			if ( batcher.isRelative && !hasFollowShader )
 				p.pass.addShader(batcher.followShader);
 			ctx.emitPass(p.pass, batcher).index = i << 16 | batchID;
-			batcher.checkInstancesOffset(p.totalInstanceCount);
+			batcher.library.checkOffsetBuffer(p.totalInstanceCount);
 		}
 	}
 
@@ -487,7 +520,6 @@ private class Batch {
 		for ( g in groups )
 			g?.dispose();
 		groups.resize(0);
-		primitive.dispose();
 		if ( totalInstanceCount != 0 )
 			throw "Instance leak in batcher";
 		totalInstanceCount = 0;

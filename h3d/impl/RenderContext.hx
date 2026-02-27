@@ -260,53 +260,72 @@ class RenderContext {
 			return v;
 		}
 		inline function fill(buf:h3d.shader.Buffers.ShaderBuffers, s:hxsl.RuntimeShader.RuntimeShaderData) {
-			var p = s.params;
 			var ptr = getPtr(buf.params);
 			var hid = 0;
-			while( p != null ) {
-				var v : Dynamic;
-				if( p.perObjectGlobal == null ) {
-					var i = getInstance(p.instance);
-					switch( p.type ) {
-					case TFloat:
-						ptr[p.pos] = i.getParamFloatValue(p.index);
-						p = p.next;
-						continue;
-					case TInt:
-						fillIntParam(Std.int(i.getParamFloatValue(p.index)), p.pos, ptr);
-						p = p.next;
-						continue;
-					case TTextureHandle:
-						v = i.getParamValue(p.index);
-						buf.handles[hid++] = v;
-					default:
-						v = i.getParamValue(p.index);
+			var pl = s.paramList;
+			if( pl != null ) {
+				var len = pl.length;
+				var plPos = pl.pos;
+				var plInst = pl.instance;
+				var plIdx = pl.index;
+				var plTag = pl.typeTag;
+				var plGid = pl.globalGid;
+				var plItems = pl.items;
+				var n = 0;
+				while( n < len ) {
+					if( plGid[n] < 0 ) {
+						var i = getInstance(plInst[n]);
+						var tag = plTag[n];
+						if( tag == hxsl.RuntimeShader.TypeTag.FLOAT ) {
+							ptr[plPos[n]] = i.getParamFloatValue(plIdx[n]);
+							n++;
+							continue;
+						}
+						if( tag == hxsl.RuntimeShader.TypeTag.INT ) {
+							fillIntParam(Std.int(i.getParamFloatValue(plIdx[n])), plPos[n], ptr);
+							n++;
+							continue;
+						}
+						var p = plItems[n];
+						var v : Dynamic;
+						if( tag == hxsl.RuntimeShader.TypeTag.TEXTURE_HANDLE ) {
+							v = i.getParamValue(plIdx[n]);
+							buf.handles[hid++] = v;
+						} else {
+							v = i.getParamValue(plIdx[n]);
+							if( v == null ) throw "Missing param value " + curInstanceValue + "." + p.name;
+						}
+						fillRec(v, p.type, ptr, plPos[n]);
+					} else {
+						var p = plItems[n];
+						var v = getParamValue(p, shaders);
+						fillRec(v, p.type, ptr, plPos[n]);
 					}
-					if( v == null ) throw "Missing param value " + curInstanceValue + "." + p.name;
-				} else
-					v = getParamValue(p, shaders);
-				fillRec(v, p.type, ptr, p.pos);
-				p = p.next;
+					n++;
+				}
 			}
-			var tid = 0;
-			var p = s.textures;
-			while( p != null ) {
-				var t : Dynamic = getParamValue(p, shaders, !STRICT);
-				if( p.pos < 0 ) {
-					// is array !
-					var arr : Array<h3d.mat.Texture> = t;
-					for( i in 0...-p.pos )
-						buf.tex[tid++] = arr[i];
-				} else
-					buf.tex[tid++] = t;
-				p = p.next;
+			var tl = s.textureList;
+			if( tl != null ) {
+				var tid = 0;
+				for( n in 0...tl.length ) {
+					var p = tl.items[n];
+					var t : Dynamic = getParamValue(p, shaders, !STRICT);
+					if( tl.pos[n] < 0 ) {
+						// is array !
+						var arr : Array<h3d.mat.Texture> = t;
+						for( i in 0...-tl.pos[n] )
+							buf.tex[tid++] = arr[i];
+					} else
+						buf.tex[tid++] = t;
+				}
 			}
-			var p = s.buffers;
-			var bid = 0;
-			while( p != null ) {
-				var b : h3d.Buffer = getParamValue(p, shaders, !STRICT);
-				buf.buffers[bid++] = b;
-				p = p.next;
+			var bl = s.bufferList;
+			if( bl != null ) {
+				var bid = 0;
+				for( n in 0...bl.length ) {
+					var b : h3d.Buffer = getParamValue(bl.items[n], shaders, !STRICT);
+					buf.buffers[bid++] = b;
+				}
 			}
 		}
 		fill(buf.vertex, s.vertex);

@@ -650,6 +650,7 @@ class CacheFile extends Cache {
 			rc.textures = r.textures.clone(true);
 		if( r.buffers != null )
 			rc.buffers = r.buffers.clone(true);
+		rc.rebuildPackedLists();
 		return rc;
 	}
 
@@ -679,6 +680,7 @@ class CacheFile extends Cache {
 		rvParam(rd.textures);
 		rvParam(rd.buffers);
 		rvGlobal(rd.globals);
+		rd.rebuildPackedLists();
 		initGlobals(r, rd);
 	}
 

@@ -268,6 +268,7 @@ class MeshBatch extends MultiMaterial {
 				if( b.maxInstance <= 0 )
 					throw "Mesh batch shaders needs at least one perInstance parameter";
 				b.params = shader.params;
+				b.buildParamList();
 				b.shader = shader;
 				b.pass = p;
 				b.matIndex = index;
@@ -305,12 +306,7 @@ class MeshBatch extends MultiMaterial {
 	}
 
 	function calcBufferFormat(b : BatchData) {
-		var pl = [];
-		var p = b.params;
-		while( p != null ) {
-			pl.push(p);
-			p = p.next;
-		}
+		var pl = b.paramList != null ? b.paramList.items.copy() : [];
 		pl.sort(function(p1,p2) return p1.pos - p2.pos);
 		var fmt : Array<hxd.BufferFormat.BufferInput> = [];
 		var curPos = 0;
@@ -585,66 +581,82 @@ class MeshBatch extends MultiMaterial {
 			if( startPos + (batch.paramsCount << 2) > batch.data.length )
 				batch.data.grow(batch.data.length << 1);
 
-			var p = batch.params;
 			var buf = batch.data;
 			var shaders = batch.shaders;
+			var pl = batch.paramList;
 
-			while( p != null ) {
-				var bufLoader = new hxd.FloatBufferLoader(buf, startPos + p.pos);
-				if( p.perObjectGlobal != null ) {
-					if ( p.perObjectGlobal.gid == modelViewID ) {
-						bufLoader.loadMatrix(worldPosition);
-					} else if ( p.perObjectGlobal.gid == modelViewInverseID ) {
-						if ( invWorldPosition == null )
-							invWorldPosition = worldPosition == null ? getInvPos() : worldPosition.getInverse();
-						bufLoader.loadMatrix(invWorldPosition);
-					} else if ( p.perObjectGlobal.gid == previousModelViewID )
-						bufLoader.loadMatrix(worldPosition);
-					else
-						throw "Unsupported global param " + p.perObjectGlobal.path;
-					p = p.next;
-					continue;
-				}
-				var curShader = shaders[p.instance];
-				switch( p.type ) {
-				case TVec(size, _):
-					switch( size ) {
-					case 2:
-						var v : h3d.Vector = curShader.getParamValue(p.index);
-						bufLoader.loadVec2(v);
-					case 3:
-						var v : h3d.Vector = curShader.getParamValue(p.index);
-						bufLoader.loadVec3(v);
-					case 4:
-						var v : h3d.Vector4 = curShader.getParamValue(p.index);
-						bufLoader.loadVec4(v);
+			if( pl != null ) {
+				var plPos = pl.pos;
+				var plInst = pl.instance;
+				var plIdx = pl.index;
+				var plTag = pl.typeTag;
+				var plGid = pl.globalGid;
+				var plItems = pl.items;
+				var len = pl.length;
+				var n = 0;
+				while( n < len ) {
+					var bufLoader = new hxd.FloatBufferLoader(buf, startPos + plPos[n]);
+					if( plGid[n] >= 0 ) {
+						var gid = plGid[n];
+						if ( gid == modelViewID ) {
+							bufLoader.loadMatrix(worldPosition);
+						} else if ( gid == modelViewInverseID ) {
+							if ( invWorldPosition == null )
+								invWorldPosition = worldPosition == null ? getInvPos() : worldPosition.getInverse();
+							bufLoader.loadMatrix(invWorldPosition);
+						} else if ( gid == previousModelViewID )
+							bufLoader.loadMatrix(worldPosition);
+						else
+							throw "Unsupported global param " + plItems[n].perObjectGlobal.path;
+						n++;
+						continue;
 					}
-				case TFloat:
-					bufLoader.loadFloat(curShader.getParamFloatValue(p.index));
-				case TInt:
-					bufLoader.loadInt(Std.int(curShader.getParamFloatValue(p.index)));
-				case TMat4:
-					var m : h3d.Matrix = curShader.getParamValue(p.index);
-					bufLoader.loadMatrix(m);
-				case TTextureHandle:
-					if ( batch.textureHandles == null )
-						batch.textureHandles = [];
-					var v : h3d.mat.TextureHandle = curShader.getParamValue(p.index);
-					batch.textureHandles.push(v);
-					bufLoader.loadInt(v.handle.low);
-					bufLoader.loadInt(v.handle.high);
-				case TSampler(_):
-					if ( batch.textureHandles == null )
-						batch.textureHandles = [];
-					var v : h3d.mat.Texture = curShader.getParamValue(p.index);
-					var h = v.getHandle();
-					batch.textureHandles.push(h);
-					bufLoader.loadInt(h.handle.low);
-					bufLoader.loadInt(h.handle.high);
-				default:
-					throw "Unsupported batch type "+p.type;
+					var curShader = shaders[plInst[n]];
+					var tag = plTag[n];
+					if( tag == hxsl.RuntimeShader.TypeTag.FLOAT ) {
+						bufLoader.loadFloat(curShader.getParamFloatValue(plIdx[n]));
+					} else if( tag == hxsl.RuntimeShader.TypeTag.INT ) {
+						bufLoader.loadInt(Std.int(curShader.getParamFloatValue(plIdx[n])));
+					} else if( tag == hxsl.RuntimeShader.TypeTag.TEXTURE_HANDLE ) {
+						if ( batch.textureHandles == null )
+							batch.textureHandles = [];
+						var v : h3d.mat.TextureHandle = curShader.getParamValue(plIdx[n]);
+						batch.textureHandles.push(v);
+						bufLoader.loadInt(v.handle.low);
+						bufLoader.loadInt(v.handle.high);
+					} else {
+						// Complex types - fall back to AllocParam for type info
+						var p = plItems[n];
+						switch( p.type ) {
+						case TVec(size, _):
+							switch( size ) {
+							case 2:
+								var v : h3d.Vector = curShader.getParamValue(plIdx[n]);
+								bufLoader.loadVec2(v);
+							case 3:
+								var v : h3d.Vector = curShader.getParamValue(plIdx[n]);
+								bufLoader.loadVec3(v);
+							case 4:
+								var v : h3d.Vector4 = curShader.getParamValue(plIdx[n]);
+								bufLoader.loadVec4(v);
+							}
+						case TMat4:
+							var m : h3d.Matrix = curShader.getParamValue(plIdx[n]);
+							bufLoader.loadMatrix(m);
+						case TSampler(_):
+							if ( batch.textureHandles == null )
+								batch.textureHandles = [];
+							var v : h3d.mat.Texture = curShader.getParamValue(plIdx[n]);
+							var h = v.getHandle();
+							batch.textureHandles.push(h);
+							bufLoader.loadInt(h.handle.low);
+							bufLoader.loadInt(h.handle.high);
+						default:
+							throw "Unsupported batch type "+p.type;
+						}
+					}
+					n++;
 				}
-				p = p.next;
 			}
 			batch = batch.next;
 		}
@@ -794,12 +806,17 @@ class BatchData {
 	public var textureHandles : Array<h3d.mat.TextureHandle>;
 	public var data : hxd.FloatBuffer;
 	public var params : hxsl.RuntimeShader.AllocParam;
+	public var paramList : hxsl.RuntimeShader.AllocParamList;
 	public var shader : hxsl.BatchShader;
 	public var shaders : Array<hxsl.Shader>;
 	public var pass : h3d.mat.Pass;
 	public var next : BatchData;
 
 	public function new() {
+	}
+
+	public function buildParamList() {
+		paramList = hxsl.RuntimeShader.RuntimeShaderData.listFromHead(params);
 	}
 
 	public function clean() {

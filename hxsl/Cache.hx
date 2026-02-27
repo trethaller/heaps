@@ -453,12 +453,11 @@ class Cache {
 			r.globals.set(p.gid, true);
 			p = p.next;
 		}
-		var p = s.params;
-		while( p != null ) {
-			if( p.perObjectGlobal != null )
-				r.globals.set(p.perObjectGlobal.gid, true);
-			p = p.next;
-		}
+		var pl = s.paramList;
+		if( pl != null )
+			for( i in 0...pl.length )
+				if( pl.globalGid[i] >= 0 )
+					r.globals.set(pl.globalGid[i], true);
 	}
 
 	function getPath( v : TVar ) {
@@ -606,6 +605,7 @@ class Cache {
 				}
 			}
 		}
+		c.rebuildPackedLists();
 		return c;
 	}
 
@@ -811,19 +811,20 @@ class Cache {
 			return false;
 		}
 
-		inline function addPerInstance(p : RuntimeShader.AllocParam) {
-			while( p != null ) {
-				var v = getVar(p);
-				if( isPerInstance(p, v) )
-					addParam(p);
-				p = p.next;
-			}
+		inline function addPerInstance(list : RuntimeShader.AllocParamList) {
+			if( list != null )
+				for( i in 0...list.length ) {
+					var p = list.items[i];
+					var v = getVar(p);
+					if( isPerInstance(p, v) )
+						addParam(p);
+				}
 		}
 
-		addPerInstance(rt.vertex.params);
-		addPerInstance(rt.fragment.params);
-		addPerInstance(rt.vertex.textures);
-		addPerInstance(rt.fragment.textures);
+		addPerInstance(rt.vertex.paramList);
+		addPerInstance(rt.fragment.paramList);
+		addPerInstance(rt.vertex.textureList);
+		addPerInstance(rt.fragment.textureList);
 
 		var parentVars = new Map();
 		var swiz = [[X],[Y],[Z],[W]];

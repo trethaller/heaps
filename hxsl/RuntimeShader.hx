@@ -6,6 +6,58 @@ enum LinkMode {
 	Compute;
 }
 
+class TypeTag {
+	public static inline var FLOAT = 0;
+	public static inline var INT = 1;
+	public static inline var TEXTURE_HANDLE = 2;
+	public static inline var OTHER = 3;
+
+	public static inline function encode(t:Ast.Type):Int {
+		return switch (t) {
+			case TFloat: FLOAT;
+			case TInt: INT;
+			case TTextureHandle: TEXTURE_HANDLE;
+			default: OTHER;
+		}
+	}
+}
+
+class AllocParamList {
+	public var length:Int;
+	public var pos:#if hl hl.NativeArray<Int> #else haxe.ds.Vector<Int> #end;
+	public var instance:#if hl hl.NativeArray<Int> #else haxe.ds.Vector<Int> #end;
+	public var index:#if hl hl.NativeArray<Int> #else haxe.ds.Vector<Int> #end;
+	public var typeTag:#if hl hl.NativeArray<Int> #else haxe.ds.Vector<Int> #end;
+	public var globalGid:#if hl hl.NativeArray<Int> #else haxe.ds.Vector<Int> #end;
+	public var items:Array<AllocParam>;
+
+	public function new(params:Array<AllocParam>) {
+		length = params.length;
+		#if hl
+		pos = new hl.NativeArray<Int>(length);
+		instance = new hl.NativeArray<Int>(length);
+		index = new hl.NativeArray<Int>(length);
+		typeTag = new hl.NativeArray<Int>(length);
+		globalGid = new hl.NativeArray<Int>(length);
+		#else
+		pos = new haxe.ds.Vector<Int>(length);
+		instance = new haxe.ds.Vector<Int>(length);
+		index = new haxe.ds.Vector<Int>(length);
+		typeTag = new haxe.ds.Vector<Int>(length);
+		globalGid = new haxe.ds.Vector<Int>(length);
+		#end
+		items = params;
+		for (i in 0...length) {
+			var p = params[i];
+			pos[i] = p.pos;
+			instance[i] = p.instance;
+			index[i] = p.index;
+			typeTag[i] = TypeTag.encode(p.type);
+			globalGid[i] = (p.perObjectGlobal != null) ? p.perObjectGlobal.gid : -1;
+		}
+	}
+}
+
 class AllocParam {
 	public var name : String;
 	public var pos : Int;
@@ -64,7 +116,29 @@ class RuntimeShaderData {
 	public var globalsHandleCount : Int;
 	public var paramsHandleCount : Int;
 	public var hasBindless : Bool;
+	public var paramList : AllocParamList;
+	public var textureList : AllocParamList;
+	public var bufferList : AllocParamList;
+
 	public function new() {
+	}
+
+	public function rebuildPackedLists() {
+		paramList = listFromHead(params);
+		textureList = listFromHead(textures);
+		bufferList = listFromHead(buffers);
+	}
+
+	public static function listFromHead(head:AllocParam):AllocParamList {
+		if (head == null)
+			return null;
+		var arr = [];
+		var p = head;
+		while (p != null) {
+			arr.push(p);
+			p = p.next;
+		}
+		return new AllocParamList(arr);
 	}
 }
 

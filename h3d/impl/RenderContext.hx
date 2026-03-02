@@ -265,9 +265,13 @@ class RenderContext {
 		var hid = 0;
 		for( pi in 0...numParams ) {
 			var p = pl.get(pi);
-			// if( pi < numParams - 1 ) {
-			// 	#if heaps_prefetch untyped $prefetch(array[pi + 1], 1); #end
-			// }
+			#if heaps_prefetch
+			if( pi < numParams - 1 ) {
+
+				@:privateAccess untyped $prefetch(pl.container[pi + 1], 1);
+			}
+
+			#end
 			if( p.perObjectGlobal == null ) {
 				var i = getInstance(p.instance);
 				switch( p.type ) {

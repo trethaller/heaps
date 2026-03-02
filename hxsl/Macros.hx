@@ -158,99 +158,99 @@ class Macros {
 			macro h3d.impl.RenderContext.fillIntParam(Std.int($eparam), pos, out);
 		case TVec(4, _):
 			macro {
-				var _v : hxsl.Types.Vec4 = $eparam;
-				out[pos++] = _v.x;
-				out[pos++] = _v.y;
-				out[pos++] = _v.z;
-				out[pos++] = _v.w;
+				var v : hxsl.Types.Vec4 = $eparam;
+				out[pos++] = v.x;
+				out[pos++] = v.y;
+				out[pos++] = v.z;
+				out[pos++] = v.w;
 			};
 		case TVec(3, _):
 			macro {
-				var _v : hxsl.Types.Vec = $eparam;
-				out[pos++] = _v.x;
-				out[pos++] = _v.y;
-				out[pos++] = _v.z;
+				var v : hxsl.Types.Vec = $eparam;
+				out[pos++] = v.x;
+				out[pos++] = v.y;
+				out[pos++] = v.z;
 			};
 		case TVec(2, _):
 			macro {
-				var _v : hxsl.Types.Vec = $eparam;
-				out[pos++] = _v.x;
-				out[pos++] = _v.y;
+				var v : hxsl.Types.Vec = $eparam;
+				out[pos++] = v.x;
+				out[pos++] = v.y;
 			};
 		case TMat4:
 			macro {
-				var _m : h3d.Matrix = $eparam;
-				out[pos++] = _m._11; out[pos++] = _m._21; out[pos++] = _m._31; out[pos++] = _m._41;
-				out[pos++] = _m._12; out[pos++] = _m._22; out[pos++] = _m._32; out[pos++] = _m._42;
-				out[pos++] = _m._13; out[pos++] = _m._23; out[pos++] = _m._33; out[pos++] = _m._43;
-				out[pos++] = _m._14; out[pos++] = _m._24; out[pos++] = _m._34; out[pos++] = _m._44;
+				var m : h3d.Matrix = $eparam;
+				out[pos++] = m._11; out[pos++] = m._21; out[pos++] = m._31; out[pos++] = m._41;
+				out[pos++] = m._12; out[pos++] = m._22; out[pos++] = m._32; out[pos++] = m._42;
+				out[pos++] = m._13; out[pos++] = m._23; out[pos++] = m._33; out[pos++] = m._43;
+				out[pos++] = m._14; out[pos++] = m._24; out[pos++] = m._34; out[pos++] = m._44;
 			};
 		case TMat3x4:
 			macro {
-				var _m : h3d.Matrix = $eparam;
-				out[pos++] = _m._11; out[pos++] = _m._21; out[pos++] = _m._31; out[pos++] = _m._41;
-				out[pos++] = _m._12; out[pos++] = _m._22; out[pos++] = _m._32; out[pos++] = _m._42;
-				out[pos++] = _m._13; out[pos++] = _m._23; out[pos++] = _m._33; out[pos++] = _m._43;
+				var m : h3d.Matrix = $eparam;
+				out[pos++] = m._11; out[pos++] = m._21; out[pos++] = m._31; out[pos++] = m._41;
+				out[pos++] = m._12; out[pos++] = m._22; out[pos++] = m._32; out[pos++] = m._42;
+				out[pos++] = m._13; out[pos++] = m._23; out[pos++] = m._33; out[pos++] = m._43;
 			};
 		case TMat3:
 			macro {
-				var _m : h3d.Matrix = $eparam;
-				out[pos++] = _m._11; out[pos++] = _m._21; out[pos++] = _m._31; out[pos++] = 0;
-				out[pos++] = _m._12; out[pos++] = _m._22; out[pos++] = _m._32; out[pos++] = 0;
-				out[pos++] = _m._13; out[pos++] = _m._23; out[pos++] = _m._33; out[pos++] = 0;
+				var m : h3d.Matrix = $eparam;
+				out[pos++] = m._11; out[pos++] = m._21; out[pos++] = m._31; out[pos++] = 0;
+				out[pos++] = m._12; out[pos++] = m._22; out[pos++] = m._32; out[pos++] = 0;
+				out[pos++] = m._13; out[pos++] = m._23; out[pos++] = m._33; out[pos++] = 0;
 			};
 		case TArray(TVec(4, VFloat), sizeDecl):
 			var elen = getSize(sizeDecl);
 			macro {
-				var _arr : Array<h3d.Vector4> = $eparam;
-				var _p = pos;
-				for( _i in 0...$elen ) {
-					var _n = _arr[_i];
+				var arr : Array<h3d.Vector4> = $eparam;
+				var p = pos;
+				for( i in 0...$elen ) {
+					var _n = arr[i];
 					if( _n == null ) break;
-					out[_p++] = _n.x; out[_p++] = _n.y; out[_p++] = _n.z; out[_p++] = _n.w;
+					out[p++] = _n.x; out[p++] = _n.y; out[p++] = _n.z; out[p++] = _n.w;
 				}
 			};
 		case TArray(TMat3x4, sizeDecl):
 			var elen = getSize(sizeDecl);
 			macro {
-				var _arr : Array<h3d.Matrix> = $eparam;
-				var _p = pos;
-				for( _i in 0...$elen ) {
-					var _m = _arr[_i];
-					if( _m == null ) break;
-					out[_p++] = _m._11; out[_p++] = _m._21; out[_p++] = _m._31; out[_p++] = _m._41;
-					out[_p++] = _m._12; out[_p++] = _m._22; out[_p++] = _m._32; out[_p++] = _m._42;
-					out[_p++] = _m._13; out[_p++] = _m._23; out[_p++] = _m._33; out[_p++] = _m._43;
+				var arr : Array<h3d.Matrix> = $eparam;
+				var p = pos;
+				for( i in 0...$elen ) {
+					var m = arr[i];
+					if( m == null ) break;
+					out[p++] = m._11; out[p++] = m._21; out[p++] = m._31; out[p++] = m._41;
+					out[p++] = m._12; out[p++] = m._22; out[p++] = m._32; out[p++] = m._42;
+					out[p++] = m._13; out[p++] = m._23; out[p++] = m._33; out[p++] = m._43;
 				}
 			};
 		case TArray(TFloat, sizeDecl):
 			var elen = getSize(sizeDecl);
 			macro {
-				var _arr : Array<Float> = $eparam;
-				var _count = _arr.length < $elen ? _arr.length : $elen;
-				var _p = pos;
-				for( _i in 0..._count )
-					out[_p++] = _arr[_i];
+				var arr : Array<Float> = $eparam;
+				var _count = arr.length < $elen ? arr.length : $elen;
+				var p = pos;
+				for( i in 0..._count )
+					out[p++] = arr[i];
 			};
 		case TArray(TMat4, sizeDecl):
 			var elen = getSize(sizeDecl);
 			macro {
-				var _arr : Array<h3d.Matrix> = $eparam;
-				var _p = pos;
-				for( _i in 0...$elen ) {
-					var _m = _arr[_i];
-					if( _m == null ) break;
-					out[_p++] = _m._11; out[_p++] = _m._21; out[_p++] = _m._31; out[_p++] = _m._41;
-					out[_p++] = _m._12; out[_p++] = _m._22; out[_p++] = _m._32; out[_p++] = _m._42;
-					out[_p++] = _m._13; out[_p++] = _m._23; out[_p++] = _m._33; out[_p++] = _m._43;
-					out[_p++] = _m._14; out[_p++] = _m._24; out[_p++] = _m._34; out[_p++] = _m._44;
+				var arr : Array<h3d.Matrix> = $eparam;
+				var p = pos;
+				for( i in 0...$elen ) {
+					var m = arr[i];
+					if( m == null ) break;
+					out[p++] = m._11; out[p++] = m._21; out[p++] = m._31; out[p++] = m._41;
+					out[p++] = m._12; out[p++] = m._22; out[p++] = m._32; out[p++] = m._42;
+					out[p++] = m._13; out[p++] = m._23; out[p++] = m._33; out[p++] = m._43;
+					out[p++] = m._14; out[p++] = m._24; out[p++] = m._34; out[p++] = m._44;
 				}
 			};
 		case TTextureHandle:
 			macro {
-				var _v : h3d.mat.TextureHandle = $eparam;
-				h3d.impl.RenderContext.fillIntParam(_v.handle.low, pos++, out);
-				h3d.impl.RenderContext.fillIntParam(_v.handle.high, pos++, out);
+				var v : h3d.mat.TextureHandle = $eparam;
+				h3d.impl.RenderContext.fillIntParam(v.handle.low, pos++, out);
+				h3d.impl.RenderContext.fillIntParam(v.handle.high, pos++, out);
 			};
 		default:
 			// var s = Std.string(tparam);
@@ -313,13 +313,13 @@ class Macros {
 					pos : pos,
 					kind : FFun( {
 						ret : t,
-						args : [ { name : "_v", type : t } ],
+						args : [ { name : "v", type : t } ],
 						expr : if( consts.length == cpos )
-							macro return $i{ name } = _v;
+							macro return $i{ name } = v;
 						else
 							macro {
 								constModified = true;
-								return $i{ name } = _v;
+								return $i{ name } = v;
 							}
 					}),
 					access : [AInline],

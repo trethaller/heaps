@@ -6,14 +6,37 @@ enum LinkMode {
 	Compute;
 }
 
+#if !macro
+@:generic class ParamsList<T> {
+	public var container : #if (hl_ver >= version("1.14.0")) hl.CArray<T> #else Array<T> #end;
+	public var length : Int;
+
+	public function new(classType:Class<T>, array:Array<T>) {
+		length = array.length;
+		#if (hl_ver >= version("1.14.0"))
+		container = hl.CArray.alloc(classType, length);
+		for (i in 0...length) {
+			container.unsafeSet(i, array[i]);
+		}
+		#else
+		container = array;
+		#end
+	}
+
+	inline public function get(index:Int):T {
+		return container[index];
+	}
+}
+#end
+
 class AllocParam {
-	public var next : AllocParam;
 	public var perObjectGlobal : AllocGlobal;
-	public var pos : Int;
-	public var instance : Int;
-	public var index : Int;
 	public var type : Ast.Type;
+	public var instance : Int;
+	public var pos : Int;
+	public var index : Int;
 	public var name : String;
+	public var next : AllocParam;
 	public function new(name, pos, instance, index, type) {
 		this.name = name;
 		this.pos = pos;
@@ -64,8 +87,25 @@ class RuntimeShaderData {
 	public var globalsHandleCount : Int;
 	public var paramsHandleCount : Int;
 	public var hasBindless : Bool;
+	#if !macro
+	public var paramsList : ParamsList<AllocParam>;
+	#end
 	public function new() {
 	}
+
+	#if !macro
+	public function getParamsList() : ParamsList<AllocParam> {
+		if( paramsList != null ) return paramsList;
+		var arr = [];
+		var p = params;
+		while( p != null ) {
+			arr.push(p);
+			p = p.next;
+		}
+		paramsList = new ParamsList(AllocParam, arr);
+		return paramsList;
+	}
+	#end
 }
 
 class ShaderInstanceDesc {

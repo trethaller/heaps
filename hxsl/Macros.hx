@@ -144,6 +144,13 @@ class Macros {
 
 	// Macro port of RenderContext.fillRec
 	static function makeWriteExpr( eparam : haxe.macro.Expr, tparam : Type, pos : Position ) : haxe.macro.Expr {
+		inline function getSize( sizeDecl : SizeDecl ) : haxe.macro.Expr {
+			return switch( sizeDecl ) {
+			case SConst(len): macro $v{len};
+			case SVar(_): macro switch(type) { case TArray(_, SConst(n)): n; default: 0; };
+			}
+		}
+
 		return switch( tparam ) {
 		case TFloat:
 			macro out[pos] = $eparam;
@@ -192,21 +199,23 @@ class Macros {
 				out[pos++] = _m._12; out[pos++] = _m._22; out[pos++] = _m._32; out[pos++] = 0;
 				out[pos++] = _m._13; out[pos++] = _m._23; out[pos++] = _m._33; out[pos++] = 0;
 			};
-		case TArray(TVec(4, VFloat), SConst(len)):
+		case TArray(TVec(4, VFloat), sizeDecl):
+			var elen = getSize(sizeDecl);
 			macro {
 				var _arr : Array<h3d.Vector4> = $eparam;
 				var _p = pos;
-				for( _i in 0...$v{len} ) {
+				for( _i in 0...$elen ) {
 					var _n = _arr[_i];
 					if( _n == null ) break;
 					out[_p++] = _n.x; out[_p++] = _n.y; out[_p++] = _n.z; out[_p++] = _n.w;
 				}
 			};
-		case TArray(TMat3x4, SConst(len)):
+		case TArray(TMat3x4, sizeDecl):
+			var elen = getSize(sizeDecl);
 			macro {
 				var _arr : Array<h3d.Matrix> = $eparam;
 				var _p = pos;
-				for( _i in 0...$v{len} ) {
+				for( _i in 0...$elen ) {
 					var _m = _arr[_i];
 					if( _m == null ) break;
 					out[_p++] = _m._11; out[_p++] = _m._21; out[_p++] = _m._31; out[_p++] = _m._41;
@@ -214,19 +223,21 @@ class Macros {
 					out[_p++] = _m._13; out[_p++] = _m._23; out[_p++] = _m._33; out[_p++] = _m._43;
 				}
 			};
-		case TArray(TFloat, SConst(len)):
+		case TArray(TFloat, sizeDecl):
+			var elen = getSize(sizeDecl);
 			macro {
 				var _arr : Array<Float> = $eparam;
-				var _count = _arr.length < $v{len} ? _arr.length : $v{len};
+				var _count = _arr.length < $elen ? _arr.length : $elen;
 				var _p = pos;
 				for( _i in 0..._count )
 					out[_p++] = _arr[_i];
 			};
-		case TArray(TMat4, SConst(len)):
+		case TArray(TMat4, sizeDecl):
+			var elen = getSize(sizeDecl);
 			macro {
 				var _arr : Array<h3d.Matrix> = $eparam;
 				var _p = pos;
-				for( _i in 0...$v{len} ) {
+				for( _i in 0...$elen ) {
 					var _m = _arr[_i];
 					if( _m == null ) break;
 					out[_p++] = _m._11; out[_p++] = _m._21; out[_p++] = _m._31; out[_p++] = _m._41;
@@ -242,7 +253,13 @@ class Macros {
 				h3d.impl.RenderContext.fillIntParam(_v.handle.high, pos++, out);
 			};
 		default:
-			macro super.writeParam(index, type, out, pos);
+			// var s = Std.string(tparam);
+			macro {
+				// trace($v{s});
+				hxsl.Shader.TRUC_TRUC = true;
+				super.writeParam(index, type, out, pos);
+				hxsl.Shader.TRUC_TRUC = false;
+			}
 		}
 	}
 

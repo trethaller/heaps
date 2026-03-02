@@ -5,6 +5,7 @@ typedef ShaderParamBuffer = #if hl hl.BytesAccess<hl.F32> #else h3d.shader.Buffe
 
 @:autoBuild(hxsl.Macros.buildShader())
 class Shader {
+	public static var TRUC_TRUC = false;
 
 	public var priority(default,null) : Int = 0;
 	var shader : SharedShader;

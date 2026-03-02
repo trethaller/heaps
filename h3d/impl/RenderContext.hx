@@ -42,11 +42,14 @@ class RenderContext {
 		var view = new hxd.impl.TypedArray.Uint32Array(out.buffer);
 		view[pos] = v;
 		#else
-		out[pos] = haxe.io.FPHelper.i32ToFloat(v);
+		out[pos] = inline haxe.io.FPHelper.i32ToFloat(v);
 		#end
 	}
 
+
 	public static function fillRec( v : Dynamic, type : hxsl.Ast.Type, out : hxsl.Shader.ShaderParamBuffer, pos : Int ) : Int {
+		if( hxsl.Shader.TRUC_TRUC )
+			Math.sin(0);
 		switch( type ) {
 		case TInt:
 			fillIntParam(Std.int(v), pos, out);

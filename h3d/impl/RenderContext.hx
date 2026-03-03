@@ -233,20 +233,20 @@ class RenderContext {
 		if( s.fragment != null ) fill(buf.fragment, s.fragment);
 	}
 
-	public function fillParams( buf : h3d.shader.Buffers, s : hxsl.RuntimeShader, shaders : hxsl.ShaderList, compute : Bool = false ) {
-		var curInstance = -1;
-		var curInstanceValue = null;
-		inline function getInstance( index : Int ) {
-			if( curInstance == index )
-				return curInstanceValue;
-			var si = shaders;
-			curInstance = index;
-			// Compute list has no linker shader.
-			if ( compute ) index++;
-			while( --index > 0 ) si = si.next;
-			curInstanceValue = si.s;
-			return curInstanceValue;
-		}
+	var tmpInstances = new Array<hxsl.Shader>();
+	inline function getInstance( index : Int ) {
+		return tmpInstances[index];
+	}
+
+	// var curInstance = -1;
+	// var curInstanceValue = null;
+	// inline function getInstance( index : Int ) {
+	// 	// var curInstance = -1;
+	// 	// var curInstanceValue = null;
+	// }
+
+	function fill(buf:h3d.shader.Buffers.ShaderBuffers, s:hxsl.RuntimeShader.RuntimeShaderData, shaders : hxsl.ShaderList) {
+		#if !macro
 		inline function getParamValue( p : hxsl.RuntimeShader.AllocParam, shaders : hxsl.ShaderList, opt = false ) : Dynamic {
 			if( p.perObjectGlobal != null ) {
 				var v : Dynamic = globals.fastGet(p.perObjectGlobal.gid);
@@ -259,50 +259,83 @@ class RenderContext {
 			if( v == null && !opt ) throw "Missing param value " + shaders.s + "." + p.name;
 			return v;
 		}
-		inline function fill(buf:h3d.shader.Buffers.ShaderBuffers, s:hxsl.RuntimeShader.RuntimeShaderData) {
-			var p = s.params;
-			var ptr = getPtr(buf.params);
-			var hid = 0;
-			while( p != null ) {
-				if( p.perObjectGlobal == null ) {
-					var i = getInstance(p.instance);
-					switch( p.type ) {
-					case TTextureHandle:
-						var v = i.getParamValue(p.index);
-						if( v == null ) throw "Missing param value " + curInstanceValue + "." + p.name;
-						buf.handles[hid++] = v;
-					default:
-					}
-					i.writeParam(p.index, p.type, ptr, p.pos);
-				} else {
-					var v = getParamValue(p, shaders);
-					fillRec(v, p.type, ptr, p.pos);
+
+		var p = s.params;
+		var ptr = getPtr(buf.params);
+		var hid = 0;
+		while( p != null ) {
+			#if heaps_prefetch untyped $prefetch(p.next, 0); #end
+			if( p.perObjectGlobal == null ) {
+				var i = getInstance(p.instance);
+				switch( p.type ) {
+				case TTextureHandle:
+					var v = i.getParamValue(p.index);
+					if( v == null ) throw "Missing param value " + i + "." + p.name;
+					buf.handles[hid++] = v;
+				default:
 				}
-				p = p.next;
+				i.writeParam(p.index, p.type, ptr, p.pos);
+			} else {
+				var v = getParamValue(p, shaders);
+				fillRec(v, p.type, ptr, p.pos);
 			}
-			var tid = 0;
-			var p = s.textures;
-			while( p != null ) {
-				var t : Dynamic = getParamValue(p, shaders, !STRICT);
-				if( p.pos < 0 ) {
-					// is array !
-					var arr : Array<h3d.mat.Texture> = t;
-					for( i in 0...-p.pos )
-						buf.tex[tid++] = arr[i];
-				} else
-					buf.tex[tid++] = t;
-				p = p.next;
-			}
-			var p = s.buffers;
-			var bid = 0;
-			while( p != null ) {
-				var b : h3d.Buffer = getParamValue(p, shaders, !STRICT);
-				buf.buffers[bid++] = b;
-				p = p.next;
+			p = p.next;
+		}
+		var tid = 0;
+		var p = s.textures;
+		while( p != null ) {
+			#if heaps_prefetch untyped $prefetch(p.next, 0); #end
+			var t : Dynamic = getParamValue(p, shaders, !STRICT);
+			if( p.pos < 0 ) {
+				// is array !
+				var arr : Array<h3d.mat.Texture> = t;
+				for( i in 0...-p.pos )
+					buf.tex[tid++] = arr[i];
+			} else
+				buf.tex[tid++] = t;
+			p = p.next;
+		}
+		var p = s.buffers;
+		var bid = 0;
+		while( p != null ) {
+			// #if heaps_prefetch untyped $prefetch(p.next, 0); #end
+			var b : h3d.Buffer = getParamValue(p, shaders, !STRICT);
+			buf.buffers[bid++] = b;
+			p = p.next;
+		}
+		#end
+	}
+
+	public function fillParams( buf : h3d.shader.Buffers, s : hxsl.RuntimeShader, shaders : hxsl.ShaderList, compute : Bool = false ) {
+		#if !macro
+		var startTime = haxe.Timer.stamp();
+
+		{
+			tmpInstances.resize(0);
+			// Compute list has no linker shader.
+			if( !compute ) tmpInstances.push(null);
+			var s = shaders;
+			while( s != null ) {
+				var i = s.s;
+				#if heaps_prefetch untyped $prefetch(i, 0); #end
+				tmpInstances.push(i);
+				s = s.next;
 			}
 		}
-		fill(buf.vertex, s.vertex);
-		if( s.fragment != null ) fill(buf.fragment, s.fragment);
+
+		fill(buf.vertex, s.vertex, shaders);
+		if( s.fragment != null ) fill(buf.fragment, s.fragment, shaders);
+
+
+		var endTime = haxe.Timer.stamp();
+		static var avgTime = 0.0;
+		avgTime += ((endTime - startTime) - avgTime) / 50000.0;
+		static var cnt = 0;
+		if(++cnt == 50000) {
+			trace('fillParams avg time: ${avgTime}ms');
+			cnt = 0;
+		}
+		#end
 	}
 
 	static var inst : RenderContext;

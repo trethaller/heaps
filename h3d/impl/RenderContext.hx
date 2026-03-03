@@ -1,5 +1,6 @@
 package h3d.impl;
 
+#if !macro
 class RenderContext {
 
 	public static var STRICT = true;
@@ -245,6 +246,21 @@ class RenderContext {
 	// 	// var curInstanceValue = null;
 	// }
 
+	#if heaps_profileparams
+	static var paramTimes : Map<String, { time: Float, count: Int }> = new Map();
+	static var keyCache : Map<hxsl.RuntimeShader.AllocParam, String> = new Map();
+	public static function printParamTimes() {
+		var items = [for(k => v in paramTimes) { name: k, time: v.time, count: v.count }];
+		items.sort((a, b) -> b.time > a.time ? 1 : -1);
+		var totalTime = 0.0;
+		for(item in items)
+			totalTime += item.time;
+		for(item in items) {
+			trace('${item.name} : ${hxd.Math.fmt(item.time * 100 / totalTime)} % (${item.count})');
+		}
+	}
+	#end
+
 	function fill(buf:h3d.shader.Buffers.ShaderBuffers, s:hxsl.RuntimeShader.RuntimeShaderData, shaders : hxsl.ShaderList) {
 		#if !macro
 		inline function getParamValue( p : hxsl.RuntimeShader.AllocParam, shaders : hxsl.ShaderList, opt = false ) : Dynamic {
@@ -255,10 +271,34 @@ class RenderContext {
 			return v;
 		}
 
+		#if heaps_profileparams
+		var profStart = 0.0;
+		inline function begin() {
+			profStart = haxe.Timer.stamp();
+		}
+		inline function end(p : hxsl.RuntimeShader.AllocParam) {
+			var endTime = haxe.Timer.stamp();
+			var time = endTime - profStart;
+			var key = keyCache.get(p);
+			if( key == null ) {
+				key = p.name + ":" + hxsl.Ast.Tools.toString(p.type);
+				keyCache.set(p, key);
+			}
+			if( paramTimes.exists(key) ) {
+				paramTimes.set(key, { time: paramTimes.get(key).time + time, count: paramTimes.get(key).count + 1 });
+			} else
+				paramTimes.set(key, { time: time, count: 1 });
+		}
+		#else
+		inline function begin() { }
+		inline function end(p : hxsl.RuntimeShader.AllocParam) { }
+		#end
+
 		var p = s.params;
 		var ptr = getPtr(buf.params);
 		var hid = 0;
 		while( p != null ) {
+			begin();
 			if( p.perObjectGlobal == null ) {
 				var i = getInstance(p.instance);
 				switch( p.type ) {
@@ -273,11 +313,13 @@ class RenderContext {
 				var v = getParamValue(p, shaders);
 				fillRec(v, p.type, ptr, p.pos);
 			}
+			end(p);
 			p = p.next;
 		}
 		var tid = 0;
 		var p = s.textures;
 		while( p != null ) {
+			begin();
 			if( p.perObjectGlobal == null ) {
 			 	tid = getInstance(p.instance).fillTexture(p.index, p.type, buf.tex, tid);
 			} else {
@@ -289,17 +331,20 @@ class RenderContext {
 				} else
 					buf.tex[tid++] = t;
 			}
+			end(p);
 			p = p.next;
 		}
 		var p = s.buffers;
 		var bid = 0;
 		while( p != null ) {
+			begin();
 			if( p.perObjectGlobal == null ) {
 				buf.buffers[bid++] = getInstance(p.instance).getBuffer(p.index);
 			} else {
 				var b : h3d.Buffer = getParamValue(p, shaders, !STRICT);
 				buf.buffers[bid++] = b;
 			}
+			end(p);
 			p = p.next;
 		}
 		#end
@@ -344,3 +389,4 @@ class RenderContext {
 	}
 
 }
+#end

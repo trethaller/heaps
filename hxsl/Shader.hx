@@ -62,7 +62,9 @@ class Shader {
 	}
 
 	public function writeParam( index : Int, type : hxsl.Ast.Type, out : ShaderParamBuffer, pos : Int ) {
+		#if !macro  // Avoid creating dependency
 		h3d.impl.RenderContext.fillRec(getParamValue(index), type, out, pos);
+		#end
 	}
 
 	public function fillTexture( index : Int, type : hxsl.Ast.Type, tex : haxe.ds.Vector<h3d.mat.Texture>, tid : Int ) : Int {

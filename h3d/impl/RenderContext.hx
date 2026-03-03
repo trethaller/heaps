@@ -46,6 +46,12 @@ class RenderContext {
 		#end
 	}
 
+	static inline function fillMat4( m : h3d.Matrix, out : hxsl.Shader.ShaderParamBuffer, pos : Int ) {
+		out[pos++] = m._11; out[pos++] = m._21; out[pos++] = m._31; out[pos++] = m._41;
+		out[pos++] = m._12; out[pos++] = m._22; out[pos++] = m._32; out[pos++] = m._42;
+		out[pos++] = m._13; out[pos++] = m._23; out[pos++] = m._33; out[pos++] = m._43;
+		out[pos++] = m._14; out[pos++] = m._24; out[pos++] = m._34; out[pos++] = m._44;
+	}
 
 	public static function fillRec( v : Dynamic, type : hxsl.Ast.Type, out : hxsl.Shader.ShaderParamBuffer, pos : Int ) : Int {
 		switch( type ) {
@@ -70,23 +76,7 @@ class RenderContext {
 				out[pos++] = v.z;
 			return n;
 		case TMat4:
-			var m : h3d.Matrix = v;
-			out[pos++] = m._11;
-			out[pos++] = m._21;
-			out[pos++] = m._31;
-			out[pos++] = m._41;
-			out[pos++] = m._12;
-			out[pos++] = m._22;
-			out[pos++] = m._32;
-			out[pos++] = m._42;
-			out[pos++] = m._13;
-			out[pos++] = m._23;
-			out[pos++] = m._33;
-			out[pos++] = m._43;
-			out[pos++] = m._14;
-			out[pos++] = m._24;
-			out[pos++] = m._34;
-			out[pos++] = m._44;
+			fillMat4(v, out, pos);
 			return 16;
 		case TMat3x4:
 			var m : h3d.Matrix = v;
@@ -263,11 +253,12 @@ class RenderContext {
 
 	function fill(buf:h3d.shader.Buffers.ShaderBuffers, s:hxsl.RuntimeShader.RuntimeShaderData, shaders : hxsl.ShaderList) {
 		#if !macro
-		inline function getParamValue( p : hxsl.RuntimeShader.AllocParam, shaders : hxsl.ShaderList, opt = false ) : Dynamic {
+		inline function errorMissing(p: hxsl.RuntimeShader.AllocParam) {
+			if( p.perObjectGlobal == null ) throw "Missing global value " + p.perObjectGlobal.path+" for shader "+shaderInfo(shaders,p.perObjectGlobal.path);
+		}
+		inline function getGlobal(p : hxsl.RuntimeShader.AllocParam) : Dynamic {
 			var v : Dynamic = globals.fastGet(p.perObjectGlobal.gid);
-			if( v == null ) throw "Missing global value " + p.perObjectGlobal.path+" for shader "+shaderInfo(shaders,p.perObjectGlobal.path);
-			if( p.type.match(TChannel(_)) )
-				return v.texture;
+			if( v == null ) errorMissing(p);
 			return v;
 		}
 
@@ -310,8 +301,15 @@ class RenderContext {
 				}
 				i.writeParam(p.index, p.type, ptr, p.pos);
 			} else {
-				var v = getParamValue(p, shaders);
-				fillRec(v, p.type, ptr, p.pos);
+				switch( p.type ) {
+				case TMat4:
+					var m = globals.fastGetMat4(p.perObjectGlobal.gid);
+					if( m == null ) errorMissing(p);
+					fillMat4(m, ptr, p.pos);
+				default:
+					var v = getGlobal(p);
+					fillRec(v, p.type, ptr, p.pos);
+				}
 			}
 			end(p);
 			p = p.next;
@@ -323,13 +321,16 @@ class RenderContext {
 			if( p.perObjectGlobal == null ) {
 			 	tid = getInstance(p.instance).fillTexture(p.index, p.type, buf.tex, tid);
 			} else {
-				var t : Dynamic = getParamValue(p, shaders, !STRICT);
 				if( p.pos < 0 ) {
-					var arr : Array<h3d.mat.Texture> = t;
+					var arr : Array<h3d.mat.Texture> = getGlobal(p);
 					for( i in 0...-p.pos )
 						buf.tex[tid++] = arr[i];
-				} else
+				} else {
+					var t : Dynamic = getGlobal(p);
+					if( p.type.match(TChannel(_)) )
+						t = t.texture;
 					buf.tex[tid++] = t;
+				}
 			}
 			end(p);
 			p = p.next;
@@ -341,7 +342,8 @@ class RenderContext {
 			if( p.perObjectGlobal == null ) {
 				buf.buffers[bid++] = getInstance(p.instance).getBuffer(p.index);
 			} else {
-				var b : h3d.Buffer = getParamValue(p, shaders, !STRICT);
+				var b : h3d.Buffer = globals.fastGetBuffer(p.perObjectGlobal.gid);
+				if( b == null ) errorMissing(p);
 				buf.buffers[bid++] = b;
 			}
 			end(p);

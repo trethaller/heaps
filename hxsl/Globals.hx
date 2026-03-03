@@ -18,28 +18,45 @@ abstract GlobalSlot<T>(Int) {
 
 class Globals {
 
-	var map : Map<Int,Dynamic>;
+	var map : Array<Dynamic>;
+	var mat4 : Array<h3d.Matrix>;
+	var buffers : Array<h3d.Buffer>;
 	var channels : Array<Texture> = [];
 	var maxChannels : Int;
 
 	public function new() {
-		map = new Map<Int,Dynamic>();
+		map = new Array<Dynamic>();
+		mat4 = new Array<h3d.Matrix>();
+		buffers = new Array<h3d.Buffer>();
 	}
 
 	public function set( path : String, v : Dynamic ) {
-		map.set(allocID(path), v);
+		var id = allocID(path);
+		fastSet(id, v);
 	}
 
 	public function get( path : String) : Dynamic {
-		return map.get(allocID(path));
+		return map[allocID(path)];
 	}
 
 	public inline function fastSet( id : Int, v : Dynamic ) {
-		map.set(id, v);
+		map[id] = v;
+		if( Std.isOfType(v, h3d.Matrix.MatrixImpl) )
+			mat4[id] = v;
+		if( Std.isOfType(v, h3d.Buffer) )
+			buffers[id] = v;
 	}
 
 	public inline function fastGet( id : Int ) : Dynamic {
-		return map.get(id);
+		return map[id];
+	}
+
+	public inline function fastGetMat4( id : Int ) : h3d.Matrix {
+		return mat4[id];
+	}
+
+	public inline function fastGetBuffer( id : Int ) : h3d.Buffer {
+		return buffers[id];
 	}
 
 	public inline function resetChannels() {

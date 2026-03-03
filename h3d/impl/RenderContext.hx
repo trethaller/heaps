@@ -198,7 +198,7 @@ class RenderContext {
 		#end
 	}
 
-	public inline function getParamValue( p : hxsl.RuntimeShader.AllocParam, shaders : hxsl.ShaderList, opt = false ) : Dynamic {
+	public function getParamValue( p : hxsl.RuntimeShader.AllocParam, shaders : hxsl.ShaderList, opt = false ) : Dynamic {
 		if( p.perObjectGlobal != null ) {
 			var v : Dynamic = globals.fastGet(p.perObjectGlobal.gid);
 			if( v == null ) throw "Missing global value " + p.perObjectGlobal.path+" for shader "+shaderInfo(shaders,p.perObjectGlobal.path);
@@ -285,22 +285,30 @@ class RenderContext {
 		var p = s.textures;
 		while( p != null ) {
 			#if heaps_prefetch untyped $prefetch(p.next, 0); #end
-			var t : Dynamic = getParamValue(p, shaders, !STRICT);
-			if( p.pos < 0 ) {
-				// is array !
-				var arr : Array<h3d.mat.Texture> = t;
-				for( i in 0...-p.pos )
-					buf.tex[tid++] = arr[i];
-			} else
-				buf.tex[tid++] = t;
+			// if( p.perObjectGlobal == null ) {
+			// 	tid = getInstance(p.instance).fillTexture(p.index, buf.tex, tid);
+			// } else
+			{
+				var t : Dynamic = getParamValue(p, shaders, !STRICT);
+				if( p.pos < 0 ) {
+					var arr : Array<h3d.mat.Texture> = t;
+					for( i in 0...-p.pos )
+						buf.tex[tid++] = arr[i];
+				} else
+					buf.tex[tid++] = t;
+			}
 			p = p.next;
 		}
 		var p = s.buffers;
 		var bid = 0;
 		while( p != null ) {
 			// #if heaps_prefetch untyped $prefetch(p.next, 0); #end
-			var b : h3d.Buffer = getParamValue(p, shaders, !STRICT);
-			buf.buffers[bid++] = b;
+			if( p.perObjectGlobal == null ) {
+				bid = getInstance(p.instance).fillBuffer(p.index, buf.buffers, bid);
+			} else {
+				var b : h3d.Buffer = getParamValue(p, shaders, !STRICT);
+				buf.buffers[bid++] = b;
+			}
 			p = p.next;
 		}
 		#end

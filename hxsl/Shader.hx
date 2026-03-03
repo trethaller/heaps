@@ -65,6 +65,16 @@ class Shader {
 		h3d.impl.RenderContext.fillRec(getParamValue(index), type, out, pos);
 	}
 
+	public function fillTexture( index : Int, tex : haxe.ds.Vector<h3d.mat.Texture>, tid : Int ) : Int {
+		tex[tid] = getParamValue(index);
+		return tid + 1;
+	}
+
+	public function fillBuffer( index : Int, buf : haxe.ds.Vector<h3d.Buffer>, bid : Int ) : Int {
+		buf[bid] = getParamValue(index);
+		return bid + 1;
+	}
+
 	public function updateConstants( globals : Globals ) {
 		throw "assert";
 	}

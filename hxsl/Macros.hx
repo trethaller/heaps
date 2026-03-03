@@ -268,6 +268,49 @@ class Macros {
 		}
 	}
 
+	static function isTextureParam( t : Type ) : Bool {
+		return switch( t ) {
+		case TSampler(_), TRWTexture(_), TChannel(_): true;
+		case TArray(t, _) if( t.isTexture() ): true;
+		default: false;
+		}
+	}
+
+	static function makeTextureExpr( eparam : haxe.macro.Expr, tparam : Type, pos : Position ) : haxe.macro.Expr {
+		return switch( tparam ) {
+		case TSampler(_), TRWTexture(_), TChannel(_):
+			macro {
+				tex[tid] = $eparam;
+				return tid + 1;
+			};
+		case TArray(t, s) if( t.isTexture() ):
+			var elen = switch( s ) {
+			case SConst(len): macro $v{len};
+			case SVar(_): macro 0; // shouldn't happen for textures
+			};
+			macro {
+				var arr : Array<h3d.mat.Texture> = $eparam;
+				for( i in 0...$elen )
+					tex[tid + i] = arr[i];
+				return tid + $elen;
+			};
+		default:
+			macro return super.fillTexture(index, tex, tid);
+		}
+	}
+
+	static function makeBufferExpr( eparam : haxe.macro.Expr, tparam : Type, pos : Position ) : haxe.macro.Expr {
+		return switch( tparam ) {
+		case TBuffer(_):
+			macro {
+				buf[bid] = $eparam;
+				return bid + 1;
+			};
+		default:
+			macro return super.fillBuffer(index, buf, bid);
+		}
+	}
+
 	static function buildFields( shader : ShaderData, inits : Array<{ v : TVar, e : Ast.TExpr }>, pos : Position ) {
 		var fields = new Array<Field>();
 		var globals = [], consts = [], params = [], eparams = [], tparams = [];
@@ -497,6 +540,48 @@ class Macros {
 			}),
 			access : [AOverride],
 		});
+		// fillTexture
+		fields.push( {
+			name : "fillTexture",
+			pos : pos,
+			kind : FFun( {
+				ret : macro : Int,
+				args : [
+					{ name : "index", type : macro : Int },
+					{ name : "tex", type : macro : haxe.ds.Vector<h3d.mat.Texture> },
+					{ name : "tid", type : macro : Int },
+				],
+				expr : {
+					expr : ESwitch(macro index, [for( i in 0...tparams.length ) if( isTextureParam(tparams[i]) ) {
+						values : [macro $v{ i } ],
+						expr : makeTextureExpr(eparams[i], tparams[i], pos)
+					} ], macro return super.fillTexture(index, tex, tid)),
+					pos : pos,
+				},
+			}),
+			access : [AOverride],
+		});
+		// fillBuffer
+		fields.push( {
+			name : "fillBuffer",
+			pos : pos,
+			kind : FFun( {
+				ret : macro : Int,
+				args : [
+					{ name : "index", type : macro : Int },
+					{ name : "buf", type : macro : haxe.ds.Vector<h3d.Buffer> },
+					{ name : "bid", type : macro : Int },
+				],
+				expr : {
+					expr : ESwitch(macro index, [for( i in 0...tparams.length ) if( tparams[i].match(TBuffer(_)) ) {
+						values : [macro $v{ i } ],
+						expr : makeBufferExpr(eparams[i], tparams[i], pos)
+					} ], macro return super.fillBuffer(index, buf, bid)),
+					pos : pos,
+				},
+			}),
+			access : [AOverride],
+		});
 		if( params.length > 0 ) {
 			var cexpr = [];
 			var type = Context.getLocalClass().toString().split(".").pop();
@@ -577,6 +662,8 @@ class Macros {
 							supFields.remove("setParamValue");
 							supFields.remove("setParamFloatValue");
 							supFields.remove("writeParam");
+							supFields.remove("fillTexture");
+							supFields.remove("fillBuffer");
 							supFields.remove("clone");
 							csup = tsup.superClass;
 						} while( true);

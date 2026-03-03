@@ -227,7 +227,7 @@ class Macros {
 				for( i in 0...$elen ) {
 					var m = arr[i];
 					if( m == null ) break;
-					${prefetch(macro arr[i+1])};
+					${prefetch(macro arr[i+4])};
 					out[p++] = m._11; out[p++] = m._21; out[p++] = m._31; out[p++] = m._41;
 					out[p++] = m._12; out[p++] = m._22; out[p++] = m._32; out[p++] = m._42;
 					out[p++] = m._13; out[p++] = m._23; out[p++] = m._33; out[p++] = m._43;
@@ -250,7 +250,7 @@ class Macros {
 				for( i in 0...$elen ) {
 					var m = arr[i];
 					if( m == null ) break;
-					${prefetch(macro arr[i+1])};
+					${prefetch(macro arr[i+4])};
 					out[p++] = m._11; out[p++] = m._21; out[p++] = m._31; out[p++] = m._41;
 					out[p++] = m._12; out[p++] = m._22; out[p++] = m._32; out[p++] = m._42;
 					out[p++] = m._13; out[p++] = m._23; out[p++] = m._33; out[p++] = m._43;

@@ -264,7 +264,6 @@ class RenderContext {
 		var ptr = getPtr(buf.params);
 		var hid = 0;
 		while( p != null ) {
-			#if heaps_prefetch untyped $prefetch(p.next, 0); #end
 			if( p.perObjectGlobal == null ) {
 				var i = getInstance(p.instance);
 				switch( p.type ) {
@@ -284,11 +283,9 @@ class RenderContext {
 		var tid = 0;
 		var p = s.textures;
 		while( p != null ) {
-			#if heaps_prefetch untyped $prefetch(p.next, 0); #end
-			// if( p.perObjectGlobal == null ) {
-			// 	tid = getInstance(p.instance).fillTexture(p.index, buf.tex, tid);
-			// } else
-			{
+			if( p.perObjectGlobal == null ) {
+			 	tid = getInstance(p.instance).fillTexture(p.index, p.type, buf.tex, tid);
+			} else {
 				var t : Dynamic = getParamValue(p, shaders, !STRICT);
 				if( p.pos < 0 ) {
 					var arr : Array<h3d.mat.Texture> = t;
@@ -302,7 +299,6 @@ class RenderContext {
 		var p = s.buffers;
 		var bid = 0;
 		while( p != null ) {
-			// #if heaps_prefetch untyped $prefetch(p.next, 0); #end
 			if( p.perObjectGlobal == null ) {
 				bid = getInstance(p.instance).fillBuffer(p.index, buf.buffers, bid);
 			} else {

@@ -277,6 +277,12 @@ class Macros {
 	}
 
 	static function makeTextureExpr( eparam : haxe.macro.Expr, tparam : Type, pos : Position ) : haxe.macro.Expr {
+		inline function getSize( sizeDecl : SizeDecl ) : haxe.macro.Expr {
+			return switch( sizeDecl ) {
+			case SConst(len): macro $v{len};
+			case SVar(_): macro switch(type) { case TArray(_, SConst(n)): n; default: 0; };
+			}
+		}
 		return switch( tparam ) {
 		case TSampler(_), TRWTexture(_), TChannel(_):
 			macro {
@@ -284,10 +290,7 @@ class Macros {
 				return tid + 1;
 			};
 		case TArray(t, s) if( t.isTexture() ):
-			var elen = switch( s ) {
-			case SConst(len): macro $v{len};
-			case SVar(_): macro 0; // shouldn't happen for textures
-			};
+			var elen = getSize(s);
 			macro {
 				var arr : Array<h3d.mat.Texture> = $eparam;
 				for( i in 0...$elen )
@@ -295,7 +298,7 @@ class Macros {
 				return tid + $elen;
 			};
 		default:
-			macro return super.fillTexture(index, tex, tid);
+			macro return super.fillTexture(index, type, tex, tid);
 		}
 	}
 
@@ -548,6 +551,7 @@ class Macros {
 				ret : macro : Int,
 				args : [
 					{ name : "index", type : macro : Int },
+					{ name : "type", type : macro : hxsl.Ast.Type },
 					{ name : "tex", type : macro : haxe.ds.Vector<h3d.mat.Texture> },
 					{ name : "tid", type : macro : Int },
 				],
@@ -555,7 +559,7 @@ class Macros {
 					expr : ESwitch(macro index, [for( i in 0...tparams.length ) if( isTextureParam(tparams[i]) ) {
 						values : [macro $v{ i } ],
 						expr : makeTextureExpr(eparams[i], tparams[i], pos)
-					} ], macro return super.fillTexture(index, tex, tid)),
+					} ], macro return super.fillTexture(index, type, tex, tid)),
 					pos : pos,
 				},
 			}),

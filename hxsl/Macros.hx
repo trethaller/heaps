@@ -305,12 +305,9 @@ class Macros {
 	static function makeBufferExpr( eparam : haxe.macro.Expr, tparam : Type, pos : Position ) : haxe.macro.Expr {
 		return switch( tparam ) {
 		case TBuffer(_):
-			macro {
-				buf[bid] = $eparam;
-				return bid + 1;
-			};
+			macro return $eparam;
 		default:
-			macro return super.fillBuffer(index, buf, bid);
+			macro return super.getBuffer(bid);
 		}
 	}
 
@@ -565,22 +562,20 @@ class Macros {
 			}),
 			access : [AOverride],
 		});
-		// fillBuffer
+		// getBuffer
 		fields.push( {
-			name : "fillBuffer",
+			name : "getBuffer",
 			pos : pos,
 			kind : FFun( {
-				ret : macro : Int,
+				ret : macro : h3d.Buffer,
 				args : [
-					{ name : "index", type : macro : Int },
-					{ name : "buf", type : macro : haxe.ds.Vector<h3d.Buffer> },
 					{ name : "bid", type : macro : Int },
 				],
 				expr : {
-					expr : ESwitch(macro index, [for( i in 0...tparams.length ) if( tparams[i].match(TBuffer(_)) ) {
+					expr : ESwitch(macro bid, [for( i in 0...tparams.length ) if( tparams[i].match(TBuffer(_)) ) {
 						values : [macro $v{ i } ],
 						expr : makeBufferExpr(eparams[i], tparams[i], pos)
-					} ], macro return super.fillBuffer(index, buf, bid)),
+					} ], macro return super.getBuffer(bid)),
 					pos : pos,
 				},
 			}),

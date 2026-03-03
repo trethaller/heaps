@@ -70,9 +70,8 @@ class Shader {
 		return tid + 1;
 	}
 
-	public function fillBuffer( index : Int, buf : haxe.ds.Vector<h3d.Buffer>, bid : Int ) : Int {
-		buf[bid] = getParamValue(index);
-		return bid + 1;
+	public function getBuffer( bid : Int ) : h3d.Buffer {
+		return getParamValue(bid);
 	}
 
 	public function updateConstants( globals : Globals ) {

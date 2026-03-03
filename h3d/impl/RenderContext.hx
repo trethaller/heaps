@@ -248,15 +248,10 @@ class RenderContext {
 	function fill(buf:h3d.shader.Buffers.ShaderBuffers, s:hxsl.RuntimeShader.RuntimeShaderData, shaders : hxsl.ShaderList) {
 		#if !macro
 		inline function getParamValue( p : hxsl.RuntimeShader.AllocParam, shaders : hxsl.ShaderList, opt = false ) : Dynamic {
-			if( p.perObjectGlobal != null ) {
-				var v : Dynamic = globals.fastGet(p.perObjectGlobal.gid);
-				if( v == null ) throw "Missing global value " + p.perObjectGlobal.path+" for shader "+shaderInfo(shaders,p.perObjectGlobal.path);
-				if( p.type.match(TChannel(_)) )
-					return v.texture;
-				return v;
-			}
-			var v = getInstance(p.instance).getParamValue(p.index);
-			if( v == null && !opt ) throw "Missing param value " + shaders.s + "." + p.name;
+			var v : Dynamic = globals.fastGet(p.perObjectGlobal.gid);
+			if( v == null ) throw "Missing global value " + p.perObjectGlobal.path+" for shader "+shaderInfo(shaders,p.perObjectGlobal.path);
+			if( p.type.match(TChannel(_)) )
+				return v.texture;
 			return v;
 		}
 
@@ -300,7 +295,7 @@ class RenderContext {
 		var bid = 0;
 		while( p != null ) {
 			if( p.perObjectGlobal == null ) {
-				bid = getInstance(p.instance).fillBuffer(p.index, buf.buffers, bid);
+				buf.buffers[bid++] = getInstance(p.instance).getBuffer(p.index);
 			} else {
 				var b : h3d.Buffer = getParamValue(p, shaders, !STRICT);
 				buf.buffers[bid++] = b;

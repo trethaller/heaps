@@ -68,8 +68,8 @@ class Shader {
 	}
 
 	public function fillTexture( index : Int, type : hxsl.Ast.Type, tex : haxe.ds.Vector<h3d.mat.Texture>, tid : Int ) : Int {
-		tex[tid] = getParamValue(index);
-		return tid + 1;
+		tex[tid++] = getParamValue(index);
+		return tid;
 	}
 
 	public function getBuffer( bid : Int ) : h3d.Buffer {

@@ -264,7 +264,7 @@ class Macros {
 				h3d.impl.RenderContext.fillIntParam(v.handle.high, pos++, out);
 			};
 		default:
-			macro super.writeParam(index, type, out, pos);
+			null;
 		}
 	}
 
@@ -518,7 +518,16 @@ class Macros {
 			access : [AOverride],
 		});
 		var bufType = macro : hxsl.Shader.ShaderParamBuffer;
-		index = 0;
+		var cases : Array<Case> = [];
+		for( i in 0...tparams.length ) {
+			var e = makeWriteExpr(eparams[i], tparams[i], pos);
+			if( e != null ) {
+				cases.push({
+					values : [macro $v{ i++ } ],
+					expr : e
+				});
+			}
+		}
 		fields.push( {
 			name : "writeParam",
 			pos : pos,
@@ -531,10 +540,7 @@ class Macros {
 					{ name : "pos", type : macro : Int },
 				],
 				expr : {
-					expr : ESwitch(macro index, [for( i in 0...tparams.length ) {
-						values : [macro $v{ index++ } ],
-						expr : makeWriteExpr(eparams[i], tparams[i], pos)
-					} ], macro super.writeParam(index, type, out, pos)),
+					expr : ESwitch(macro index, cases, macro super.writeParam(index, type, out, pos)),
 					pos : pos,
 				},
 			}),

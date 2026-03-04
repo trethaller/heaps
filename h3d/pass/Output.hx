@@ -76,6 +76,7 @@ class Output {
 
 	public static var onShaderError : Dynamic -> PassObject -> Void;
 
+	public static var ENABLE_PREFETCH = 0;
 	@:access(h3d.scene)
 	public function draw( passes : h3d.pass.PassList, ?sort : h3d.pass.PassList -> Void ) {
 		if( passes.isEmpty() )
@@ -91,21 +92,33 @@ class Output {
 		else
 			sort(passes);
 		#if heaps_prefetch
-		for(p in passes) {
-			var vs = p.shader.vertex;
-			var ps = p.shader.fragment;
-			untyped $prefetch(vs.params, 0);
-			if(ps != null)
-				untyped $prefetch(ps.params, 0);
-			var s = p.shaders;
-			while(s != null) {
-				s.s.prefetch();
-				s = s.next;
+		inline function prefetch(p : h3d.pass.PassObject) {
+			inline function prefetchParams(p : hxsl.RuntimeShader.AllocParam) {
+				while(p != null) {
+					untyped $prefetch(p, 0);
+					p = p.next;
+				}
+			}
+			if(ENABLE_PREFETCH > 0) {
+				var vs = p.shader.vertex;
+				prefetchParams(vs.params);
+				var ps = p.shader.fragment;
+				if(ps != null)
+					prefetchParams(ps.params);
+				var s = p.shaders;
+				while(s != null) {
+					s.s.prefetch();
+					s = s.next;
+				}
 			}
 		}
+		for(p in passes)
+			prefetch(p);
 		#end
 		var buf = ctx.shaderBuffers, prevShader = null;
 		for( p in passes ) {
+			if( p.next != null )
+				prefetch(p.next);
 			#if sceneprof h3d.impl.SceneProf.mark(p.obj); #end
 			ctx.globalPreviousModelView = p.obj.prevAbsPos ?? p.obj.absPos;
 			ctx.globalModelView = p.obj.absPos;

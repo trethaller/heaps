@@ -369,7 +369,7 @@ class RenderContext {
 			var s = shaders;
 			while( s != null ) {
 				var i = s.s;
-				#if heaps_prefetch untyped $prefetch(i, 0); #end
+				// #if heaps_prefetch untyped $prefetch(i, 0); #end
 				tmpInstances.push(i);
 				s = s.next;
 			}

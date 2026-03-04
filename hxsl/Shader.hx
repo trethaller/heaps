@@ -76,6 +76,9 @@ class Shader {
 		return getParamValue(bid);
 	}
 
+	public function prefetch() {
+	}
+
 	public function updateConstants( globals : Globals ) {
 		throw "assert";
 	}

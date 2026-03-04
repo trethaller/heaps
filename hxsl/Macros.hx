@@ -311,6 +311,26 @@ class Macros {
 		}
 	}
 
+	static function makePrefetchExpr( eparam : haxe.macro.Expr, tparam : Type, pos : Position ) : haxe.macro.Expr {
+		#if heaps_prefetch
+		var pexpr = Context.parse("untyped $prefetch(ptr, 0)", pos);
+		return switch( tparam ) {
+		case TMat2, TMat3, TMat3x4, TMat4:
+			macro { var ptr = $eparam; $pexpr; };
+		case TVec(_, _):
+			macro { var ptr = $eparam; $pexpr; };
+		case TArray(TVec(_, _), _):
+			macro { var arr = $eparam; if( arr != null ) { for(i in 0...arr.length) { var ptr = arr[i]; $pexpr; } } };
+		case TArray(t, _) if( t.match(TMat2 | TMat3 | TMat3x4 | TMat4) ):
+			macro { var arr = $eparam; if( arr != null ) { for(i in 0...arr.length) { var ptr = arr[i]; $pexpr; } } };
+		default:
+			null;
+		}
+		#else
+		return null;
+		#end
+	}
+
 	static function buildFields( shader : ShaderData, inits : Array<{ v : TVar, e : Ast.TExpr }>, pos : Position ) {
 		var fields = new Array<Field>();
 		var globals = [], consts = [], params = [], eparams = [], tparams = [];
@@ -587,6 +607,25 @@ class Macros {
 			}),
 			access : [AOverride],
 		});
+		// prefetch
+		var prefetchExprs = [];
+		for( i in 0...tparams.length ) {
+			var e = makePrefetchExpr(eparams[i], tparams[i], pos);
+			if( e != null )
+				prefetchExprs.push(e);
+		}
+		if( prefetchExprs.length > 0 ) {
+			fields.push( {
+				name : "prefetch",
+				pos : pos,
+				kind : FFun( {
+					ret : macro : Void,
+					args : [ ],
+					expr : { expr : EBlock(prefetchExprs), pos : pos },
+				}),
+				access : [AOverride],
+			});
+		}
 		if( params.length > 0 ) {
 			var cexpr = [];
 			var type = Context.getLocalClass().toString().split(".").pop();
@@ -667,6 +706,7 @@ class Macros {
 							supFields.remove("setParamValue");
 							supFields.remove("setParamFloatValue");
 							supFields.remove("writeParam");
+							supFields.remove("prefetch");
 							supFields.remove("fillTexture");
 							supFields.remove("fillBuffer");
 							supFields.remove("clone");

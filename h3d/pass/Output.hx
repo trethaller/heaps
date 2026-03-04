@@ -90,6 +90,20 @@ class Output {
 			defaultSort(passes);
 		else
 			sort(passes);
+		#if heaps_prefetch
+		for(p in passes) {
+			var vs = p.shader.vertex;
+			var ps = p.shader.fragment;
+			untyped $prefetch(vs.params, 0);
+			if(ps != null)
+				untyped $prefetch(ps.params, 0);
+			var s = p.shaders;
+			while(s != null) {
+				s.s.prefetch();
+				s = s.next;
+			}
+		}
+		#end
 		var buf = ctx.shaderBuffers, prevShader = null;
 		for( p in passes ) {
 			#if sceneprof h3d.impl.SceneProf.mark(p.obj); #end

@@ -150,14 +150,14 @@ class Macros {
 			case SVar(_): macro switch(type) { case TArray(_, SConst(n)): n; default: 0; };
 			}
 		}
-		// inline function prefetch( e : haxe.macro.Expr ) : haxe.macro.Expr {
-		// 	#if heaps_prefetch
-		// 	var pexpr = Context.parse("untyped $prefetch(ptr, 0)", pos);
-		// 	return macro { var ptr = $e; $pexpr; };
-		// 	#else
-		// 	return macro {};
-		// 	#end
-		// }
+		inline function prefetch( e : haxe.macro.Expr ) : haxe.macro.Expr {
+			#if heaps_prefetch
+			var pexpr = Context.parse("untyped $prefetch(ptr, 0)", pos);
+			return macro { var ptr = $e; $pexpr; };
+			#else
+			return macro {};
+			#end
+		}
 
 		return switch( tparam ) {
 		case TFloat:
@@ -215,7 +215,7 @@ class Macros {
 				for( i in 0...$elen ) {
 					var v = arr[i];
 					if( v == null ) break;
-					//${prefetch(macro arr[i+1])};
+					${prefetch(macro arr[i+1])};
 					out[p++] = v.x; out[p++] = v.y; out[p++] = v.z; out[p++] = v.w;
 				}
 			};
@@ -227,7 +227,7 @@ class Macros {
 				for( i in 0...$elen ) {
 					var m = arr[i];
 					if( m == null ) break;
-					//${prefetch(macro arr[i+4])};
+					${prefetch(macro arr[i+1])};
 					out[p++] = m._11; out[p++] = m._21; out[p++] = m._31; out[p++] = m._41;
 					out[p++] = m._12; out[p++] = m._22; out[p++] = m._32; out[p++] = m._42;
 					out[p++] = m._13; out[p++] = m._23; out[p++] = m._33; out[p++] = m._43;
@@ -250,7 +250,7 @@ class Macros {
 				for( i in 0...$elen ) {
 					var m = arr[i];
 					if( m == null ) break;
-					//${prefetch(macro arr[i+4])};
+					${prefetch(macro arr[i+1])};
 					out[p++] = m._11; out[p++] = m._21; out[p++] = m._31; out[p++] = m._41;
 					out[p++] = m._12; out[p++] = m._22; out[p++] = m._32; out[p++] = m._42;
 					out[p++] = m._13; out[p++] = m._23; out[p++] = m._33; out[p++] = m._43;
@@ -311,13 +311,11 @@ class Macros {
 		}
 	}
 
+	#if heaps_prefetch
 	static function makePrefetchExpr( eparam : haxe.macro.Expr, tparam : Type, pos : Position ) : haxe.macro.Expr {
-		#if heaps_prefetch
-		var pexpr = Context.parse("untyped $prefetch(ptr, 0)", pos);
+		var pexpr = Context.parse("untyped $prefetch(ptr, 1)", pos);
 		return switch( tparam ) {
-		case TMat2, TMat3, TMat3x4, TMat4:
-			macro { var ptr = $eparam; $pexpr; };
-		case TVec(_, _):
+		case TMat2, TMat3, TMat3x4, TMat4, TBuffer(_), TSampler(_), TVec(_, _):
 			macro { var ptr = $eparam; $pexpr; };
 		case TArray(TVec(_, _), _):
 			macro { var arr = $eparam; if( arr != null ) { for(i in 0...arr.length) { var ptr = arr[i]; $pexpr; } } };
@@ -326,10 +324,9 @@ class Macros {
 		default:
 			null;
 		}
-		#else
 		return null;
-		#end
 	}
+	#end
 
 	static function buildFields( shader : ShaderData, inits : Array<{ v : TVar, e : Ast.TExpr }>, pos : Position ) {
 		var fields = new Array<Field>();

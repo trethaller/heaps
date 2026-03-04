@@ -35,7 +35,7 @@ class Output {
 	@:access(h3d.scene)
 	function setupShaders( passes : h3d.pass.PassList ) {
 		var lightInit = false;
-		for( p in passes ) {
+		inline function prepare( p : h3d.pass.PassObject ) {
 			var shaders = p.pass.getShadersRec();
 			shaders = processShaders(p, shaders);
 			if( p.pass.enableLights && ctx.lightSystem != null ) {
@@ -45,16 +45,37 @@ class Output {
 				}
 				shaders = ctx.lightSystem.computeLight(p.obj, shaders);
 			}
-			p.shader = output.compileShaders(ctx.globals, shaders, p.pass.batchMode ? Batch : Default);
 			p.shaders = shaders;
+		}
+
+		inline function compile( p : h3d.pass.PassObject ) {
+			p.shader = output.compileShaders(ctx.globals, p.shaders, p.pass.batchMode ? Batch : Default);
 			var t = p.shader.fragment.textures;
 			if( t == null || t.type.match(TArray(_)) )
 				p.texture = 0;
 			else {
-				var t : h3d.mat.Texture = ctx.getParamValue(t, shaders, true);
+				var t : h3d.mat.Texture = ctx.getParamValue(t, p.shaders, true);
 				p.texture = t == null ? 0 : t.id;
 			}
 		}
+
+		#if heaps_prefetch
+		for( p in passes ) {
+			prepare(p);
+			var s = p.shaders;
+			while(s != null) {
+				untyped $prefetch(s.s, 0);
+				s = s.next;
+			}
+		}
+		for( p in passes )
+			compile(p);
+		#else
+		for(p in passes) {
+			prepare(p);
+			compile(p);
+		}
+		#end
 	}
 
 	inline function log( str : String ) {
@@ -76,7 +97,35 @@ class Output {
 
 	public static var onShaderError : Dynamic -> PassObject -> Void;
 
-	public static var ENABLE_PREFETCH = 0;
+	#if heaps_prefetch
+	inline function prefetchPass(p : h3d.pass.PassObject) {
+		inline function prefetchParams(p : hxsl.RuntimeShader.AllocParam) {
+			while(p != null) {
+				untyped $prefetch(p, 0);
+				p = p.next;
+			}
+		}
+		var vs = p.shader.vertex;
+		prefetchParams(vs.params);
+		prefetchParams(vs.textures);
+		prefetchParams(vs.buffers);
+
+		var ps = p.shader.fragment;
+		if(ps != null) {
+			prefetchParams(ps.params);
+			prefetchParams(ps.textures);
+			prefetchParams(ps.buffers);
+		}
+
+		var s = p.shaders;
+		while(s != null) {
+			s.s.prefetch();
+			s = s.next;
+		}
+	}
+	#end
+
+	public static var ENABLE_PREFETCH = 1;
 	@:access(h3d.scene)
 	public function draw( passes : h3d.pass.PassList, ?sort : h3d.pass.PassList -> Void ) {
 		if( passes.isEmpty() )
@@ -85,40 +134,24 @@ class Output {
 		#if sceneprof
 		h3d.impl.SceneProf.begin('draw_${@:privateAccess passes.current.pass.name}', ctx.frame);
 		#end
+
 		ctx.setupTarget();
 		setupShaders(passes);
+		
 		if( sort == null )
 			defaultSort(passes);
 		else
 			sort(passes);
-		#if heaps_prefetch
-		inline function prefetch(p : h3d.pass.PassObject) {
-			inline function prefetchParams(p : hxsl.RuntimeShader.AllocParam) {
-				while(p != null) {
-					untyped $prefetch(p, 0);
-					p = p.next;
-				}
-			}
-			if(ENABLE_PREFETCH > 0) {
-				var vs = p.shader.vertex;
-				prefetchParams(vs.params);
-				var ps = p.shader.fragment;
-				if(ps != null)
-					prefetchParams(ps.params);
-				var s = p.shaders;
-				while(s != null) {
-					s.s.prefetch();
-					s = s.next;
-				}
-			}
-		}
-		for(p in passes)
-			prefetch(p);
-		#end
+
+		// if(ENABLE_PREFETCH > 0) {
+		// 	for( p in passes )
+		// 		prefetchPass(p);
+		// }
+
 		var buf = ctx.shaderBuffers, prevShader = null;
 		for( p in passes ) {
-			if( p.next != null )
-				prefetch(p.next);
+			if( p.next != null && ENABLE_PREFETCH > 0 )
+				prefetchPass(p.next);
 			#if sceneprof h3d.impl.SceneProf.mark(p.obj); #end
 			ctx.globalPreviousModelView = p.obj.prevAbsPos ?? p.obj.absPos;
 			ctx.globalModelView = p.obj.absPos;

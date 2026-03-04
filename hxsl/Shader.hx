@@ -76,8 +76,14 @@ class Shader {
 		return getParamValue(bid);
 	}
 
+	#if heaps_prefetch
 	public function prefetch() {
+		#if !macro
+		untyped $prefetch(shader, 0);
+		untyped $prefetch(instance, 0);
+		#end
 	}
+	#end
 
 	public function updateConstants( globals : Globals ) {
 		throw "assert";

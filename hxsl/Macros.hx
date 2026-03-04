@@ -608,7 +608,8 @@ class Macros {
 			access : [AOverride],
 		});
 		// prefetch
-		var prefetchExprs = [];
+		#if heaps_prefetch
+		var prefetchExprs = [macro super.prefetch()];
 		for( i in 0...tparams.length ) {
 			var e = makePrefetchExpr(eparams[i], tparams[i], pos);
 			if( e != null )
@@ -626,6 +627,7 @@ class Macros {
 				access : [AOverride],
 			});
 		}
+		#end
 		if( params.length > 0 ) {
 			var cexpr = [];
 			var type = Context.getLocalClass().toString().split(".").pop();

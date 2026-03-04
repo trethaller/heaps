@@ -313,7 +313,8 @@ class Macros {
 
 	#if heaps_prefetch
 	static function makePrefetchExpr( eparam : haxe.macro.Expr, tparam : Type, pos : Position ) : haxe.macro.Expr {
-		var pexpr = Context.parse("untyped $prefetch(ptr, 0)", pos);
+		// prefetch() function is a warmup catch-all, avoid polluting level 0 with it
+		var pexpr = Context.parse("untyped $prefetch(ptr, 1)", pos);
 		return switch( tparam ) {
 		case TMat2, TMat3, TMat3x4, TMat4, TBuffer(_), TSampler(_), TVec(_, _):
 			macro { var ptr = $eparam; $pexpr; };

@@ -357,6 +357,7 @@ class RenderContext {
 	}
 
 	static var totTime = 0.0;
+	static var totBytes = 0;
 	public function fillParams( buf : h3d.shader.Buffers, s : hxsl.RuntimeShader, shaders : hxsl.ShaderList, compute : Bool = false ) {
 		#if !macro
 		var startTime = haxe.Timer.stamp();
@@ -380,6 +381,7 @@ class RenderContext {
 
 		var endTime = haxe.Timer.stamp();
 		totTime += endTime - startTime;
+		totBytes += (s.vertex.paramsSize + (s.fragment != null ? s.fragment.paramsSize : 0)) << 4;
 		#end
 	}
 

@@ -727,7 +727,8 @@ class Object {
 	}
 
 	function computeVelocity() {
-		return prevAbsPosFrame != NO_VELOCITY;
+		return false; 
+		// return prevAbsPosFrame != NO_VELOCITY;
 	}
 
 	function calcPrevAbsPos() {

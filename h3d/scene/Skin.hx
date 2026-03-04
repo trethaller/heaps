@@ -108,6 +108,7 @@ class JointData {
 		if (originMat == null)
 			originMat = m.clone();
 
+		// TODO: expensive, split code to avoid this in the normal case
 		if (!Std.isOfType(this, DynamicJointData)) {
 			targetMat.load(m);
 			originMat.load(m);

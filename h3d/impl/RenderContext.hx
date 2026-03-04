@@ -349,6 +349,7 @@ class RenderContext {
 				var b : h3d.Buffer = globals.fastGetBuffer(p.perObjectGlobal.gid);
 				if( b == null ) errorMissing(p);
 				buf.buffers[bid++] = b;
+				#if heaps_prefetch untyped $prefetch(b, 1); #end // will be needed soon for rendering 
 			}
 			end(p);
 			p = p.next;

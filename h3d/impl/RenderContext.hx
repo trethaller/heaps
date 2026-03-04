@@ -275,10 +275,14 @@ class RenderContext {
 				key = p.name + ":" + hxsl.Ast.Tools.toString(p.type);
 				keyCache.set(p, key);
 			}
-			if( paramTimes.exists(key) ) {
-				paramTimes.set(key, { time: paramTimes.get(key).time + time, count: paramTimes.get(key).count + 1 });
-			} else
-				paramTimes.set(key, { time: time, count: 1 });
+			var pTime = paramTimes.get(key);
+			if( pTime == null ) {
+				pTime = { time: time, count: 1 };
+				paramTimes.set(key, pTime);
+			} else {
+				pTime.time += time;
+				pTime.count++;
+			}
 		}
 		#else
 		inline function begin() { }
@@ -352,6 +356,7 @@ class RenderContext {
 		#end
 	}
 
+	static var totTime = 0.0;
 	public function fillParams( buf : h3d.shader.Buffers, s : hxsl.RuntimeShader, shaders : hxsl.ShaderList, compute : Bool = false ) {
 		#if !macro
 		var startTime = haxe.Timer.stamp();
@@ -374,13 +379,7 @@ class RenderContext {
 
 
 		var endTime = haxe.Timer.stamp();
-		static var avgTime = 0.0;
-		avgTime += ((endTime - startTime) - avgTime) / 50000.0;
-		static var cnt = 0;
-		if(++cnt == 50000) {
-			trace('fillParams avg time: ${avgTime}ms');
-			cnt = 0;
-		}
+		totTime += endTime - startTime;
 		#end
 	}
 

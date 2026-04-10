@@ -448,7 +448,7 @@ class Tools {
 	public static function getConstBits( v : TVar ) {
 		switch( v.type ) {
 		case TBool:
-			return 1;
+			if( isConst(v) ) return 1;
 		case TInt:
 			for( q in v.qualifiers )
 				switch( q ) {

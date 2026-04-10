@@ -248,7 +248,10 @@ class GlslOut {
 			v.type = TBuffer(t,size,kind);
 			add("; }");
 		default:
-			addType(v.type);
+			if( v.type == TBool && v.kind == Param && !Tools.isConst(v) )
+				add("int");
+			else
+				addType(v.type);
 			add(" ");
 			ident(v);
 		}
@@ -401,7 +404,13 @@ class GlslOut {
 			case CBool(b): add(b);
 			}
 		case TVar(v):
-			ident(v);
+			trace(v);
+			if( v.type == TBool && v.kind == Param && !Tools.isConst(v) ) {
+				add("(");
+				ident(v);
+				add(" != 0)");
+			} else
+				ident(v);
 		case TGlobal(g):
 			add(GLOBALS[g.getIndex()]);
 		case TParenthesis(e):

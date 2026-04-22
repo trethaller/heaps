@@ -297,6 +297,9 @@ class Checker {
 				if( a.kind != Local ) error("Argument should be local", pos);
 				if( a.qualifiers.length != 0 ) error("No qualifier allowed for argument", pos);
 				{ id : Tools.allocVarId(), name : a.name, kind : Local, type : a.type };
+				// var tv : TVar = { id : Tools.allocVarId(), name : a.name, kind : Local, type : a.type };
+				// tv.type = makeVarType(tv.type, tv, pos);
+				// tv;
 			}];
 			var kind = switch( f.name ) {
 			case "vertex":  Vertex;

@@ -317,21 +317,27 @@ class DynamicJointData extends JointData {
 class Skin extends MultiMaterial {
 	public static var FIXED_DT = 1. / 60.;
 	public static var MIN_SHADER_BONES = 32;
+	public final MAX_SHADER_BONES = 256;
 	public var accumulator = FIXED_DT;
 
 	var skinData : h3d.anim.Skin;
 	var jointsData : Array<JointData>; // Runtime data
 
 	var currentPalette : Array<h3d.Matrix>;
-	var prevPalette : Array<h3d.Matrix>;
+	var jointsBuffer : h3d.Buffer;
+	var prevJointsBuffer : h3d.Buffer;
+
 	var splitPalette : Array<Array<h3d.Matrix>>;
-	var prevSplitPalette : Array<Array<h3d.Matrix>>;
+	var splitBuffers : Array<h3d.Buffer>;
+	var prevSplitBuffers : Array<h3d.Buffer>;
+
 	var prevJointsFrame : Int = -1;
 	var forceJointsUpdateOnFrame : Int = -1;
 	var jointsUpdated : Bool;
 	var paletteChanged : Bool;
 	var skinShader : h3d.shader.SkinBase;
 	var jointsGraphics : Graphics;
+	var needAlloc = true;
 
 	public var showJoints : Bool;
 	public var enableRetargeting : Bool = true;
@@ -348,6 +354,11 @@ class Skin extends MultiMaterial {
 		super.clone(s);
 		s.setSkinData(skinData);
 		return s;
+	}
+
+	override function onRemove() {
+		super.onRemove();
+		disposeBuffers();
 	}
 
 	override function addBoundsRec( b : h3d.col.Bounds, relativeTo : h3d.Matrix ) {
@@ -474,7 +485,8 @@ class Skin extends MultiMaterial {
 						maxBones = s.joints.length;
 			} else
 				maxBones = skinData.boundJoints.length;
-			skinShader.MaxBones = hxd.Math.imax(MIN_SHADER_BONES, hxd.Math.nextPOT(maxBones));
+			var maxBones = hxd.Math.imax(MIN_SHADER_BONES, hxd.Math.nextPOT(maxBones));
+			skinShader.BUFFER_SIZE = maxBones * 3;
 			for( m in materials )
 				if( m != null ) {
 					if ( prevSkinShader != null )
@@ -488,10 +500,10 @@ class Skin extends MultiMaterial {
 				}
 		}
 
+		disposeBuffers();
+
 		jointsData = [];
 		currentPalette = [];
-		prevPalette = null;
-		prevSplitPalette = null;
 		paletteChanged = true;
 		makeJointsData();
 		for( i in 0...skinData.boundJoints.length )
@@ -502,6 +514,40 @@ class Skin extends MultiMaterial {
 				splitPalette.push([for( j in a.joints ) currentPalette[j.bindIndex]]);
 		} else
 			splitPalette = null;
+	}
+
+	function disposeBuffers() {
+		needAlloc = true;
+		var alloc = hxd.impl.Allocator.get();
+		if( jointsBuffer != null ) {
+			alloc.disposeBuffer(jointsBuffer);
+			jointsBuffer = null;
+			alloc.disposeBuffer(prevJointsBuffer);
+			prevJointsBuffer = null;
+		}
+		if( splitBuffers != null ) {
+			for( b in splitBuffers )
+				alloc.disposeBuffer(b);
+			for( b in prevSplitBuffers )
+				alloc.disposeBuffer(b);
+			splitBuffers = null;
+			prevSplitBuffers = null;
+		}
+	}
+
+	function allocBuffers() {
+		var alloc = hxd.impl.Allocator.get();
+		if( skinData.splitJoints != null ) {
+			splitBuffers = [];
+			prevSplitBuffers = [];
+			for( a in skinData.splitJoints ) {
+				splitBuffers.push(alloc.allocBuffer(a.joints.length * 3, hxd.BufferFormat.VEC4_DATA, UniformDynamic));
+				prevSplitBuffers.push(alloc.allocBuffer(a.joints.length * 3, hxd.BufferFormat.VEC4_DATA, UniformDynamic));
+			}
+		} else {
+			jointsBuffer = alloc.allocBuffer(skinData.boundJoints.length * 3, hxd.BufferFormat.VEC4_DATA, UniformDynamic);
+			prevJointsBuffer = alloc.allocBuffer(skinData.boundJoints.length * 3, hxd.BufferFormat.VEC4_DATA, UniformDynamic);
+		}
 	}
 
 	function makeJointsData() {
@@ -522,12 +568,15 @@ class Skin extends MultiMaterial {
 		if( !jointsUpdated && forceJointsUpdateOnFrame >= hxd.Timer.frameCount )
 			return;
 
+		if( needAlloc ) {
+			allocBuffers();
+			needAlloc = false;
+		}
+
 		if ( computeVelocity() ) {
 			syncPrevJoints();
 			skinShader.calcPrevPos = true;
 		} else {
-			prevSplitPalette = null;
-			prevPalette = null;
 			skinShader.calcPrevPos = false;
 		}
 
@@ -543,7 +592,23 @@ class Skin extends MultiMaterial {
 		for (j in skinData.allJoints)
 			jointsData[j.index].sync(this, j, syncDyn);
 
-		skinShader.bonesMatrixes = currentPalette;
+		static var fbuf : hxd.FloatBuffer;
+		if(fbuf == null) fbuf = hxd.impl.Allocator.get().allocFloats(MAX_SHADER_BONES * 12);
+
+		inline function fillBones(palette : Array<h3d.Matrix>, buffer : h3d.Buffer) {
+			var loader = new hxd.FloatBufferLoader(fbuf, 0);
+			for( m in palette ) loader.loadMatrix3x4(m);
+			buffer.uploadFloats(fbuf, 0, palette.length * 3);
+		}
+		if( splitPalette != null ) {
+			for( si in 0...splitPalette.length ) {
+				fillBones(splitPalette[si], splitBuffers[si]);
+			}
+		} else {
+			fillBones(currentPalette, jointsBuffer);
+			skinShader.bonesMatrixes = jointsBuffer;
+		}
+
 		jointsUpdated = false;
 		prevEnableRetargeting = enableRetargeting;
 	}
@@ -553,19 +618,16 @@ class Skin extends MultiMaterial {
 			return;
 		prevJointsFrame = hxd.Timer.frameCount;
 
-		if ( prevPalette == null ) {
-			prevPalette = [];
-			for ( _ in 0...currentPalette.length )
-				prevPalette.push(h3d.Matrix.I());
-			if ( splitPalette != null ) {
-				prevSplitPalette = [];
-				for ( a in skinData.splitJoints )
-					prevSplitPalette.push([for ( j in a.joints ) prevPalette[j.bindIndex]]);
-			}
+		if( splitPalette != null ) {
+			var tmp = prevSplitBuffers;
+			prevSplitBuffers = splitBuffers;
+			splitBuffers = tmp;
+		} else {
+			var tmp = prevJointsBuffer;
+			prevJointsBuffer = jointsBuffer;
+			jointsBuffer = tmp;
+			skinShader.prevBonesMatrixes = prevJointsBuffer;
 		}
-		for ( i => m in currentPalette )
-			prevPalette[i].load(m);
-		skinShader.prevBonesMatrixes = prevPalette;
 	}
 
 	override function emit( ctx : RenderContext ) {
@@ -609,13 +671,13 @@ class Skin extends MultiMaterial {
 	}
 
 	override function draw( ctx : RenderContext ) {
-		if( splitPalette == null ) {
+		if( splitBuffers == null ) {
 			super.draw(ctx);
 		} else {
 			var i = ctx.drawPass.index;
-			skinShader.bonesMatrixes = splitPalette[i];
-			if ( prevSplitPalette != null )
-				skinShader.prevBonesMatrixes = prevSplitPalette[i];
+			skinShader.bonesMatrixes = splitBuffers[i];
+			if ( skinShader.calcPrevPos )
+				skinShader.prevBonesMatrixes = prevSplitBuffers[i];
 			primitive.selectMaterial(i, getLodIndex());
 			ctx.uploadParams();
 			primitive.render(ctx.engine);
